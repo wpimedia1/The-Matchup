@@ -20,7 +20,7 @@ These assets remain subject to their owners' rights; they are not relicensed
 under MIT. Downstream distributors should assess permissions for their use
 or replace them with assets they are authorized to distribute.
 
-The stadium panoramas were generated for this project. The reference mockup
+The NBA/NFL stadium panoramas and MMA arena artwork were generated for this project. The reference mockup
 in `design/` contains illustrative brand imagery and is design documentation,
 not an additional grant of trademark or photograph rights.
 

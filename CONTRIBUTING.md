@@ -8,9 +8,11 @@
 5. Open a pull request describing the user-visible behavior, validation, and
    any security or deployment changes. Do not include keys or private data.
 
-Keep the UI and API contracts compatible across NBA and NFL. Preserve exact
+Keep the UI and API contracts compatible across NBA, NFL and MMA. Preserve exact
 line/book attribution and honest sample labels. Any new dependency, external
 host, or credential flow needs an explicit explanation in the pull request.
+When adding sports or features, update the README, SEO/deployment documentation
+and applicable asset notices; include GitHub About metadata in the release checks.
 
 Contributions to original code are under the MIT license. Preserve third-party
 notices. Report security vulnerabilities privately as described in SECURITY.md.

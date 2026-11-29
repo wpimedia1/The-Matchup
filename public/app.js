@@ -1,6 +1,6 @@
 import { PAGES, updatePageMetadata } from './site.js';
 import { LEAGUES } from './leagues.js';
-import { groupProps, price } from './domain.js';
+import { groupProps, browseProps, price } from './domain.js';
 import { sampleEvents, sampleProps, SAMPLE_AVERAGES } from './sample.js';
 import { renderScoreboard, renderMatchup, playerIdentity, image } from './matchup.js';
 
@@ -16,7 +16,7 @@ const dateLabel = value => new Date(value).toLocaleDateString([], { weekday: 'sh
 const dayKey = value => { const d = new Date(value); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const states = Object.fromEntries(Object.entries(LEAGUES).map(([key, config]) => [key, {
   config, events: [], selected: null, rows: [], sample: false, loaded: false, region: 'us', updated: null,
-  markets: config.markets.slice(0, 3).map(([market]) => market), playerSearch: '', side: 'Over', expandedMarkets: false, request: 0, propRequest: 0,
+  markets: config.markets.slice(0, 3).map(([market]) => market), playerSearch: '', side: 'all', marketFilter: 'all', sort: 'market', page: 1, pageSize: 10, expandedMarkets: false, request: 0, propRequest: 0,
   loading: false, propsLoading: false, avgsLoading: false, status: '', error: false, propStatus: '', propError: false,
 }]));
 let active = states[document.body.dataset.league] || states.nfl, used = 0, storage = {}, storageWarning = false;
@@ -29,7 +29,11 @@ function saveStorage() {
 function avgKey(state, market, player) { return JSON.stringify([state.sample ? 'sample' : 'live', state.config.id, state.selected, market, player]); }
 function getAverage(state, row) {
   const key = avgKey(state, row.market, row.player);
-  if (Object.hasOwn(storage, key)) return storage[key];
+  if (Object.hasOwn(storage, key)) {
+    const entry = storage[key];
+    if (entry && typeof entry === 'object' && (entry.value === '' ||
+        (typeof entry.value === 'string' && Number.isFinite(Number(entry.value)) && Number(entry.value) >= 0))) return entry;
+  }
   // Import old manual values when the original pages used this same browser origin.
   if (!state.sample) try {
     const legacy = JSON.parse(localStorage.getItem(state.config.id === 'nba' ? 'aao_avgs_nba' : 'aao_avgs') || '{}');
@@ -61,7 +65,7 @@ async function api(path, options = {}) {
 }
 function selectedGame(state = active) { return state.events.find(game => game.id === state.selected); }
 function resetDetail(state) {
-  state.selected = null; state.rows = []; state.playerSearch = ''; state.side = 'Over'; state.expandedMarkets = false; state.propStatus = ''; state.propError = false;
+  state.selected = null; state.rows = []; state.playerSearch = ''; state.side = 'all'; state.marketFilter = 'all'; state.page = 1; state.expandedMarkets = false; state.propStatus = ''; state.propError = false;
   state.propRequest++; state.propsLoading = false; state.avgsLoading = false;
 }
 function leagueSwitch(key) {
@@ -144,24 +148,68 @@ function updateComparison(cell, row, saved) {
   cell.append(el('span', `comparison ${diff > 0 ? 'positive' : diff < 0 ? 'negative' : ''}`, `${diff > 0 ? '+' : ''}${diff.toFixed(1)} vs line`));
   cell.title = diff === 0 ? 'Average at the line' : diff > 0 ? 'Average above line' : 'Average below line';
 }
+function averageCell(s, row, title) {
+  const cell = el('td'), key = avgKey(s, row.market, row.player), saved = getAverage(s, row);
+  const value = el('span', 'average-value', saved?.value === '' || saved?.value == null ? '—' : saved.value);
+  const edit = el('button', 'average-edit', 'Edit'); edit.type = 'button';
+  edit.setAttribute('aria-label', `Edit ${row.player} ${title} average`);
+  edit.dataset.averageKey = key;
+  const comparison = el('div'); updateComparison(comparison, row, saved);
+  const note = el('span', 'cell-note', averageNote(saved));
+  cell.append(value, edit, note, comparison);
+  edit.addEventListener('click', () => {
+    const form = el('form', 'average-editor'), input = el('input', 'avg-input');
+    input.type = 'number'; input.min = '0'; input.step = 'any'; input.value = saved?.value ?? '';
+    input.setAttribute('aria-label', `${row.player} ${title} manual average`);
+    const help = el('p', 'cell-note', 'Personal average. Save changes only in this browser. Leave blank to clear.');
+    const save = el('button', 'average-edit', 'Save'), cancel = el('button', 'average-edit', 'Cancel');
+    save.type = 'submit'; cancel.type = 'button';
+    const restore = () => { renderProps(); [...$('prop-results').querySelectorAll('[data-average-key]')].find(button => button.dataset.averageKey === key)?.focus(); };
+    cancel.addEventListener('click', restore);
+    form.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); restore(); } });
+    input.addEventListener('input', () => input.setCustomValidity(''));
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      if (input.validity.badInput || (input.value !== '' && (!Number.isFinite(Number(input.value)) || Number(input.value) < 0))) {
+        input.setCustomValidity('Enter a non-negative average.'); input.reportValidity(); return;
+      }
+      storage[key] = { value: input.value, source: 'Manual entry' }; saveStorage(); restore();
+      if (storageWarning) setStatus('props-status', 'This browser blocked saving. Your averages remain available until this page closes.', true);
+    });
+    form.append(input, help, save, cancel); cell.replaceChildren(form); input.focus(); input.select();
+  });
+  return cell;
+}
 function renderProps() {
   const s = active, host = $('prop-results'); host.replaceChildren();
   setStatus('props-status', s.propStatus || 'The selected game’s player props will appear here.', s.propError);
-  $('prop-search-label').hidden = !s.rows.length;
-  $('prop-side-label').hidden = !s.rows.length;
   $('prop-side').value = s.side;
   $('player-search').value = s.playerSearch;
-  const filtered = s.rows.filter(row => playerIdentity(row.player).name.toLowerCase().includes(s.playerSearch.trim().toLowerCase()) && (s.side === 'all' || row.side === s.side || row.side === (s.side === 'Over' ? 'Yes' : 'No')));
+  $('prop-sort').value = s.sort; $('prop-page-size').value = String(s.pageSize);
+  const available = s.config.markets.filter(([key]) => s.rows.some(row => row.market === key));
+  if (!available.some(([key]) => key === s.marketFilter)) s.marketFilter = 'all';
+  $('prop-market').replaceChildren(new Option('All loaded markets', 'all'), ...available.map(([key, label]) => new Option(label, key)));
+  $('prop-market').value = s.marketFilter;
+  // Use the same player names for search and display, including legacy initials.
+  const view = browseProps(s.rows.map(row => ({ ...row, player: playerIdentity(row.player).name, originalPlayer: row.player })), {
+    search: s.playerSearch, side: s.side, market: s.marketFilter, sort: s.sort, page: s.page, size: s.pageSize,
+    marketOrder: s.config.markets.map(([key]) => key),
+  });
+  s.page = view.page;
+  $('prop-count').textContent = `${view.first}–${view.last} of ${view.total} matching props · ${view.players} players · ${s.rows.length} loaded`;
+  $('prop-pagination').hidden = view.pages <= 1;
+  $('prop-prev').disabled = view.page <= 1; $('prop-next').disabled = view.page >= view.pages;
+  $('prop-page').replaceChildren(...Array.from({ length: view.pages }, (_, i) => new Option(String(i + 1), String(i + 1))));
+  $('prop-page').value = String(view.page); $('prop-pages').textContent = `of ${view.pages}`;
   if (!s.rows.length) { const empty = el('div', 'props-empty'); empty.append(el('h3', '', s.propsLoading ? 'LOADING PLAYER PROPS' : 'FIND YOUR ANGLE'), el('p', '', s.selected ? 'Choose your markets and load props to compare player lines and recent form.' : 'Select a matchup from the scoreboard to explore player props.')); host.append(empty); }
-  if (s.rows.length && !filtered.length) host.append(el('p', 'status', 'No players match this search. Clear the search to see all props.'));
-  if (filtered.length) {
-    const order = s.config.markets.map(([key]) => key);
-    if (s.config.id === 'nfl') [order[1], order[2]] = [order[2], order[1]];
-    const rows = [...filtered].sort((a, b) => order.indexOf(a.market) - order.indexOf(b.market) || a.player.localeCompare(b.player));
+  if (s.rows.length && !view.total) host.append(el('p', 'status', 'No props match these filters. Reset filters to see all loaded results.'));
+  if (view.total) {
+    const rows = view.rows.map(row => ({ ...row, player: row.originalPlayer }));
     const section = el('section', 'prop-market');
     const wrapper = el('div', 'table-wrap'); wrapper.tabIndex = 0; wrapper.setAttribute('aria-label', 'Player props table; scroll horizontally on smaller screens');
     const table = el('table', 'props-table'), thead = el('thead'), tr = el('tr');
     for (const label of ['PLAYER', 'SIDE', 'LINE', 'BEST PRICE / BOOK', 'LAST-10 AVG']) { const th = el('th', '', label); th.scope = 'col'; tr.append(th); }
+    const caption = el('caption', 'sr-only', `${s.config.label} player props. Each row is one player, market, side and exact line. ${s.sample ? 'Illustrative sample data.' : 'Loaded on demand.'}`);
     thead.append(tr); const tbody = el('tbody');
     for (const row of rows) {
       const title = s.config.markets.find(([key]) => key === row.market)?.[1] || row.market;
@@ -176,25 +224,9 @@ function renderProps() {
       summary.append(el('span', 'book-name', best.book));
       for (const quote of row.quotes) list.append(el('li', '', `${quote.book}: ${price(quote.price)}${quote.updated ? ` · ${dateTime(quote.updated)}` : ''}`));
       details.append(summary, list); offer.append(details); line.append(offer);
-      const avg = el('td'), input = el('input', 'avg-input'); input.type = 'number'; input.min = '0'; input.step = '0.1'; input.placeholder = '—';
-      input.setAttribute('aria-label', `${row.player} ${title} average`);
-      const keyValue = avgKey(s, row.market, row.player), saved = getAverage(s, row);
-      input.dataset.averageKey = keyValue; input.value = saved?.value ?? '';
-      const note = el('span', 'cell-note', averageNote(saved)); note.dataset.noteKey = keyValue;
-      const comparison = el('div'); comparison.dataset.comparisonKey = keyValue; comparison.dataset.point = row.point ?? ''; comparison.dataset.side = row.side;
-      updateComparison(comparison, row, saved);
-      input.addEventListener('input', () => {
-        if (input.value !== '' && (!Number.isFinite(Number(input.value)) || Number(input.value) < 0)) { input.setCustomValidity('Enter a non-negative average.'); return; }
-        input.setCustomValidity('');
-        storage[keyValue] = { value: input.value, source: 'Manual entry' }; saveStorage();
-        for (const other of host.querySelectorAll('[data-average-key]')) if (other.dataset.averageKey === keyValue && other !== input) other.value = input.value;
-        for (const other of host.querySelectorAll('[data-note-key]')) if (other.dataset.noteKey === keyValue) other.textContent = averageNote(storage[keyValue]);
-        for (const other of host.querySelectorAll('[data-comparison-key]')) if (other.dataset.comparisonKey === keyValue) updateComparison(other, { point: other.dataset.point === '' ? null : Number(other.dataset.point), side: other.dataset.side }, storage[keyValue]);
-        if (storageWarning) setStatus('props-status', 'This browser blocked saving. Your averages remain available until this page closes.', true);
-      });
-      avg.append(input, note, comparison); line.append(avg); tbody.append(line);
+      line.append(averageCell(s, row, title)); tbody.append(line);
     }
-    table.append(thead, tbody); wrapper.append(table); section.append(wrapper); host.append(section);
+    table.append(caption, thead, tbody); wrapper.append(table); section.append(wrapper); host.append(section);
   }
   updatePropButtons();
 }
@@ -229,7 +261,7 @@ async function loadProps() {
       data = sampleProps(s.config.id, game, markets);
     } else data = (await api(`/api/${s.config.id}/events/${encodeURIComponent(game.id)}/props?region=${s.region}&markets=${markets.join(',')}`)).data;
     if (ticket !== s.propRequest) return;
-    s.rows = groupProps(data);
+    s.rows = groupProps(data); s.page = 1;
     s.propStatus = s.rows.length ? `${new Set(s.rows.map(row => row.market)).size} market(s) returned. Best prices are compared only at the same line. Enter an average or compute recent form.` : 'No props returned for these markets. Try other markets or another matchup.';
   } catch (error) { if (ticket === s.propRequest) { s.propStatus = `${error.message}${s.rows.length ? ' Previously loaded props are still displayed.' : ''}`; s.propError = true; } }
   finally { if (ticket === s.propRequest) { s.propsLoading = false; if (active === s) { renderMarkets(); renderProps(); } } }
@@ -279,10 +311,17 @@ $('load-averages').addEventListener('click', loadAverages);
 $('quota').addEventListener('input', renderQuota);
 $('team-search').addEventListener('input', renderGames);
 $('date-filter').addEventListener('change', renderGames);
-$('player-search').addEventListener('input', () => { active.playerSearch = $('player-search').value; renderProps(); });
-$('prop-side').addEventListener('change', () => { active.side = $('prop-side').value; renderProps(); });
+$('player-search').addEventListener('input', () => { active.playerSearch = $('player-search').value; active.page = 1; renderProps(); });
+$('prop-side').addEventListener('change', () => { active.side = $('prop-side').value; active.page = 1; renderProps(); });
+for (const [id, field] of [['prop-market', 'marketFilter'], ['prop-sort', 'sort'], ['prop-page-size', 'pageSize']]) {
+  $(id).addEventListener('change', () => { active[field] = field === 'pageSize' ? Number($(id).value) : $(id).value; active.page = 1; renderProps(); });
+}
+$('prop-reset').addEventListener('click', () => { active.playerSearch = ''; active.side = 'all'; active.marketFilter = 'all'; active.sort = 'market'; active.page = 1; renderProps(); });
+function goToPropPage(page) { active.page = page; renderProps(); $('prop-count').scrollIntoView({ block: 'nearest' }); }
+$('prop-prev').addEventListener('click', () => goToPropPage(active.page - 1));
+$('prop-next').addEventListener('click', () => goToPropPage(active.page + 1));
+$('prop-page').addEventListener('change', () => goToPropPage(Number($('prop-page').value)));
 $('filters-toggle').addEventListener('click', () => { const open = $('board-filters').hidden; $('board-filters').hidden = !open; $('filters-toggle').setAttribute('aria-expanded', String(open)); if (open) $('team-search').focus(); });
-$('player-filters-toggle').addEventListener('click', () => { const open = $('player-filters').hidden; $('player-filters').hidden = !open; $('player-filters-toggle').setAttribute('aria-expanded', String(open)); });
 $('region').addEventListener('change', () => {
   active.region = $('region').value; active.request++; active.loading = false; resetDetail(active);
   if (!active.sample) { active.events = active.events.map(({ bookmakers, ...game }) => game); active.status = 'Region changed. Reload lines for this region, or select a matchup to load props.'; active.error = false; }
