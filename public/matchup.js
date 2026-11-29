@@ -6,10 +6,11 @@ const time = iso => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minu
 const date = iso => new Date(iso).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
 const dayKey = iso => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export function image(src, alt, className = '') { const img = node('img', className); img.src = src; img.alt = alt; img.addEventListener('error', () => { img.hidden = true; }); return img; }
-export function identity(name) { return TEAMS[name] || { name, city: '', abbr: name.slice(0, 3), color: '#173a64' }; }
+export function identity(name) { return Object.hasOwn(TEAMS, name) ? TEAMS[name] : { name, city: '', abbr: name.slice(0, 3), color: '#173a64' }; }
 export function playerIdentity(name) {
   const aliases = { 'J. Allen': 'Josh Allen', 'P. Mahomes': 'Patrick Mahomes', 'J. Cook': 'James Cook', 'T. Kelce': 'Travis Kelce' };
-  return PLAYERS[aliases[name] || name] || { name: aliases[name] || name };
+  const display = Object.hasOwn(aliases, name) ? aliases[name] : name;
+  return Object.hasOwn(PLAYERS, display) ? PLAYERS[display] : { name: display };
 }
 export function renderScoreboard(s, select, sample) {
   const query = $('team-search').value.trim().toLowerCase(), day = $('date-filter').value;
@@ -25,7 +26,8 @@ export function renderScoreboard(s, select, sample) {
   }
   for (const game of events) {
     const card = node('button', `game${game.id === s.selected ? ' selected' : ''}`);
-    card.setAttribute('aria-label', `Explore ${game.away_team} at ${game.home_team}`); card.setAttribute('aria-pressed', String(game.id === s.selected));
+    card.setAttribute('aria-pressed', String(game.id === s.selected));
+    card.append(node('span', 'sr-only', `Explore ${game.away_team} at ${game.home_team}. `));
     card.append(node('span', 'game-date', `${date(game.commence_time)} · ${time(game.commence_time)}`));
     for (const team of [game.away_team, game.home_team]) {
       const info = identity(team), quote = bestQuote(game.bookmakers, 'spreads', team);

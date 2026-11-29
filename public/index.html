@@ -28,11 +28,21 @@
       <div class="comparison-desk">
         <section class="lines-section" aria-labelledby="lines-title"><h2 id="lines-title">GAME LINES</h2><div id="game-lines"></div><a class="explore-button" href="#props-section">EXPLORE MATCHUP</a><p class="line-note">Prices are paired with their exact line and bookmaker.</p></section>
         <section id="props-section" class="props-section" aria-labelledby="props-title">
-          <div class="props-heading"><h2 id="props-title">PLAYER PROPS</h2><span id="market-cost" class="sr-only"></span><button id="player-filters-toggle" class="text-button" aria-expanded="false" aria-controls="player-filters">Player filters</button></div>
+          <div class="props-heading"><h2 id="props-title">PLAYER PROPS</h2><span id="market-cost" class="sr-only"></span></div>
           <h3 id="props-matchup" class="sr-only">Select a matchup</h3><p id="props-description" class="sr-only"></p>
           <fieldset id="market-controls" disabled><legend class="sr-only">Prop markets</legend><div class="market-line"><span>MARKET</span><div class="market-pills" id="markets"></div></div></fieldset>
-          <div class="prop-toolbar" id="player-filters" hidden><label id="prop-search-label" hidden><span class="sr-only">Find a player</span><input id="player-search" type="search" placeholder="Find a player…" autocomplete="off"></label><label id="prop-side-label" hidden><span class="sr-only">Prop side</span><select id="prop-side" aria-label="Prop side"><option value="Over">Over / Yes</option><option value="Under">Under / No</option><option value="all">Both sides</option></select></label></div>
+          <p class="prop-help">Choose markets above, then load props. Filter and sort the loaded results below. Expand a price to compare bookmakers at that exact line. On smaller screens, scroll the table sideways to see prices and averages.</p>
+          <div class="prop-toolbar" id="player-filters">
+            <label id="prop-search-label"><span>Find a player</span><input id="player-search" type="search" placeholder="Player name…" autocomplete="off"></label>
+            <label><span>Show market</span><select id="prop-market"><option value="all">All loaded markets</option></select></label>
+            <label id="prop-side-label"><span>Prop side</span><select id="prop-side"><option value="all">Both sides</option><option value="Over">Over / Yes</option><option value="Under">Under / No</option></select></label>
+            <label><span>Sort by</span><select id="prop-sort"><option value="market">Market, then player</option><option value="player">Player A–Z</option><option value="price">Price: highest first</option><option value="line">Line: lowest first</option></select></label>
+            <label><span>Rows per page</span><select id="prop-page-size"><option value="10">10</option><option value="25">25</option><option value="50">50</option></select></label>
+            <button type="button" id="prop-reset" class="text-button">Reset filters</button>
+          </div>
+          <p id="prop-count" class="prop-count" role="status" aria-live="polite"></p>
           <div id="prop-results"></div><p id="props-status" class="status" role="status" aria-live="polite">Select a matchup and load props.</p>
+          <nav id="prop-pagination" class="prop-pagination" aria-label="Player prop results" hidden><button type="button" id="prop-prev" class="button outlined">Previous</button><label>Page <select id="prop-page" aria-label="Results page"></select></label><span id="prop-pages"></span><button type="button" id="prop-next" class="button outlined">Next</button></nav>
         </section>
       </div>
       <section class="methodology" aria-label="About the data"><p><strong>THE NUMBERS BEHIND THE MATCHUP</strong> Odds: The Odds API. Game logs: SportsDataverse / hoopR and nflverse.</p><p>Averages describe past performance. Manual averages are saved in this browser. Sample prices, rosters, and averages are illustrative.</p></section>

@@ -111,5 +111,10 @@ References: [Pages Functions](https://developers.cloudflare.com/pages/functions/
 - Confirm `/api/health` reports `configured: true` without returning credentials.
 - Confirm `/.env`, `/server/index.js`, and private files return 404.
 - Check NBA/NFL schedule, props, averages, mobile layout, and the browser console.
+- Check the MMA fight board, region selection, seven market types when offered,
+  exact round/handicap lines, lay ordering and expandable bookmaker quotes.
+- Check Home, NBA, NFL and MMA metadata and sitemap entries. Keep GitHub's About
+  description/topics, README usage/API documentation and asset notices aligned
+  with the released sports and features.
 - Keep production credentials out of pull-request previews and CI.
 - Deploy reviewed commits; keep the previous version available for rollback.

@@ -74,7 +74,20 @@ test('Worker previews and missing assets are noindex without changing successful
     const response = await worker.fetch(new Request(`https://${host}/`), { ASSETS: { fetch: async () => new Response('page', { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } }) } });
     assert.equal(response.status, status);
     assert.equal(response.headers.get('x-robots-tag'), noindex);
-    assert.match(response.headers.get('cache-control'), /no-transform/);
+    assert.match(response.headers.get('cache-control'), status === 404 ? /no-store/ : /no-transform/);
     assert.equal(await response.text(), 'page');
+  }
+});
+
+test('direct Cloudflare error-document URLs cannot become soft 404s', async () => {
+  for (const path of ['/404', '/404.html', '/404/', '/404/index', '/404/index.html']) {
+    const response = await worker.fetch(new Request(`https://the-matchup.app${path}`), { ASSETS: { fetch: async request => {
+      assert.equal(new URL(request.url).pathname, '/404');
+      return new Response('<h1>Not found</h1>', { headers: { 'Content-Type': 'text/html' } });
+    } } });
+    assert.equal(response.status, 404);
+    assert.equal(response.headers.get('x-robots-tag'), 'noindex');
+    assert.equal(response.headers.get('cache-control'), 'no-store, no-transform');
+    assert.match(await response.text(), /Not found/);
   }
 });
