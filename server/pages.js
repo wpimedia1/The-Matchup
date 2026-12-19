@@ -24,7 +24,7 @@ ${p ? `<link rel="canonical" href="${ORIGIN}${p.path}"><meta property="og:url" c
 <meta property="og:image" content="${ORIGIN}/assets/social-preview.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="The Matchup — NBA, NFL and MMA odds">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escape(title)}"><meta name="twitter:description" content="${escape(description)}"><meta name="twitter:image" content="${ORIGIN}/assets/social-preview.png"><meta name="twitter:image:alt" content="The Matchup — NBA, NFL and MMA odds">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/assets/favicon.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" sizes="180x180">
-<link rel="preload" href="/assets/barlowcondensed-extrabold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/assets/barlowcondensed-extrabold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/site.css">
 ${key === 'mma' ? '<link rel="stylesheet" href="/fights.css">' : ''}
 ${p ? `<script type="application/ld+json" id="page-schema">${structuredData(key)}</script>` : ''}

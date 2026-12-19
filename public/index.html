@@ -26,13 +26,15 @@
       <div class="control-bar"><div class="load-actions"><button class="button primary" id="load-odds" title="3 markets × 1 region">Load schedule + lines</button><button class="button outlined" id="load-events">Schedule only</button></div><div class="detail-actions"><label class="region-field">Region <select id="region" aria-label="Odds region"><option value="us">US</option><option value="us2">US 2</option><option value="uk">UK</option><option value="eu">EU</option><option value="au">AU</option></select></label><button id="load-props" class="button outlined" disabled>Load props</button><button id="load-averages" class="button outlined" disabled>Compute averages</button></div></div>
       <div class="state-bar"><span class="mode-label" id="mode-label">SAMPLE DATA</span><p id="board-status" class="status" role="status" aria-live="polite"></p><button class="text-button" id="sample-mode">Sample data</button></div>
       <div class="comparison-desk">
-        <section class="lines-section" aria-labelledby="lines-title"><h2 id="lines-title">GAME LINES</h2><div id="game-lines"></div><a class="explore-button" href="#props-section">EXPLORE MATCHUP</a><p class="line-note">Prices are paired with their exact line and bookmaker.</p></section>
+        <section class="lines-section" aria-labelledby="lines-title"><h2 id="lines-title">GAME LINES</h2><div id="game-lines"></div><a class="explore-button" href="#props-section">EXPLORE MATCHUP</a><p class="line-note">Best price on each side of the same line. When multiple lines are available, choose the away spread or game total to compare.</p></section>
         <section id="props-section" class="props-section" aria-labelledby="props-title">
           <div class="props-heading"><h2 id="props-title">PLAYER PROPS</h2><span id="market-cost" class="sr-only"></span></div>
-          <h3 id="props-matchup" class="sr-only">Select a matchup</h3><p id="props-description" class="sr-only"></p>
+          <h3 id="props-matchup">Select a matchup</h3><p id="props-description" class="sr-only"></p>
           <fieldset id="market-controls" disabled><legend class="sr-only">Prop markets</legend><div class="market-line"><span>MARKET</span><div class="market-pills" id="markets"></div></div></fieldset>
-          <p class="prop-help">Choose markets above, then load props. Filter and sort the loaded results below. Expand a price to compare bookmakers at that exact line. On smaller screens, scroll the table sideways to see prices and averages.</p>
-          <div class="prop-toolbar" id="player-filters">
+          <div id="mobile-prop-actions" class="detail-actions"></div>
+          <p class="prop-help">Choose markets, then select Load props. Expand a price to see the bookmakers at that line.</p>
+          <p id="props-status" class="status" role="status">Select a matchup and load props.</p>
+          <div class="prop-toolbar" id="player-filters" hidden>
             <label id="prop-search-label"><span>Find a player</span><input id="player-search" type="search" placeholder="Player name…" autocomplete="off"></label>
             <label><span>Show market</span><select id="prop-market"><option value="all">All loaded markets</option></select></label>
             <label id="prop-side-label"><span>Prop side</span><select id="prop-side"><option value="all">Both sides</option><option value="Over">Over / Yes</option><option value="Under">Under / No</option></select></label>
@@ -40,8 +42,8 @@
             <label><span>Rows per page</span><select id="prop-page-size"><option value="10">10</option><option value="25">25</option><option value="50">50</option></select></label>
             <button type="button" id="prop-reset" class="text-button">Reset filters</button>
           </div>
-          <p id="prop-count" class="prop-count" role="status" aria-live="polite"></p>
-          <div id="prop-results"></div><p id="props-status" class="status" role="status" aria-live="polite">Select a matchup and load props.</p>
+          <p id="prop-count" class="prop-count" role="status" tabindex="-1"></p>
+          <div id="prop-results"></div>
           <nav id="prop-pagination" class="prop-pagination" aria-label="Player prop results" hidden><button type="button" id="prop-prev" class="button outlined">Previous</button><label>Page <select id="prop-page" aria-label="Results page"></select></label><span id="prop-pages"></span><button type="button" id="prop-next" class="button outlined">Next</button></nav>
         </section>
       </div>

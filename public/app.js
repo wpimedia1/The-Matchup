@@ -12,7 +12,11 @@ const el = (tag, className, text) => {
   return node;
 };
 const dateTime = value => new Date(value).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-const dateLabel = value => new Date(value).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+const dateLabel = value => new Date(value).toLocaleDateString([], {
+  weekday: 'short', month: 'short', day: 'numeric',
+  // A date-only game log represents a calendar day, not midnight UTC in the visitor's zone.
+  ...(/^\d{4}-\d{2}-\d{2}$/.test(value) ? { timeZone: 'UTC' } : {}),
+});
 const dayKey = value => { const d = new Date(value); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const states = Object.fromEntries(Object.entries(LEAGUES).map(([key, config]) => [key, {
   config, events: [], selected: null, rows: [], sample: false, loaded: false, region: 'us', updated: null,
@@ -100,11 +104,14 @@ function renderAll() {
 }
 function renderGames() { renderScoreboard(active, selectGame, loadSample); }
 function selectGame(id) {
-  if (active.selected === id) { $('props-section').scrollIntoView({ behavior: 'smooth' }); return; }
+  if (active.selected === id) { $('props-section').scrollIntoView(); return; }
   resetDetail(active); active.selected = id;
   active.markets = active.config.markets.slice(0, 3).map(([market]) => market);
-  active.propStatus = 'Choose your markets, then load props.';
-  if (active.sample) active.rows = groupProps(sampleProps(active.config.id, selectedGame(), active.markets));
+  active.propStatus = '';
+  if (active.sample) {
+    active.rows = groupProps(sampleProps(active.config.id, selectedGame(), active.markets));
+    active.propStatus = active.rows.length ? 'Sample props · Illustrative prices and rosters.' : 'This sample matchup has no player props. Select Sample data to return to the example with props.';
+  }
   renderGames(); renderSelected(); renderMarkets(); renderProps();
 }
 function renderSelected() { renderMatchup(active); }
@@ -121,22 +128,27 @@ function renderMarkets() {
   }
   const more = el('button', 'market-more', s.expandedMarkets ? 'Fewer markets' : 'More markets');
   more.type = 'button'; more.setAttribute('aria-expanded', String(s.expandedMarkets));
-  more.addEventListener('click', () => { s.expandedMarkets = !s.expandedMarkets; renderMarkets(); }); host.append(more);
+  more.addEventListener('click', () => {
+    s.expandedMarkets = !s.expandedMarkets;
+    renderMarkets();
+    const target = s.expandedMarkets ? host.querySelectorAll('input')[3] : null;
+    (target || host.querySelector('.market-more')).focus();
+  }); host.append(more);
   updatePropButtons();
 }
 function updatePropButtons() {
   const s = active;
-  $('load-props').disabled = !s.selected || !s.markets.length || s.propsLoading;
+  $('load-props').disabled = !s.selected || !s.markets.length || s.propsLoading || s.loading;
   $('load-props').textContent = s.propsLoading ? 'Loading props…' : 'Load props';
   $('load-props').title = s.sample ? 'Load sample props' : `Up to ${s.markets.length} credits · 1 region`;
-  $('load-averages').disabled = !s.rows.length || s.avgsLoading || s.propsLoading;
+  $('load-averages').disabled = !s.rows.length || s.avgsLoading || s.propsLoading || s.loading;
   $('load-averages').textContent = s.avgsLoading ? 'Computing averages…' : 'Compute averages';
   $('load-averages').title = 'Compute last-10 averages · Free';
   $('market-cost').textContent = s.sample ? 'Sample mode uses no API credits' : `${s.markets.length} market${s.markets.length === 1 ? '' : 's'} × 1 region`;
 }
 function averageNote(saved) {
   if (!saved || saved.value === '') return 'Manual entry available';
-  if (saved.source === 'Manual entry') return 'Manual · saved in this browser';
+  if (saved.source === 'Manual entry') return storageWarning ? 'Manual · this session only' : 'Manual · saved in this browser';
   if (saved.source === 'Sample average') return 'Illustrative average';
   return `${saved.games} game${saved.games === 1 ? '' : 's'} · through ${dateLabel(saved.latestGame)}${saved.stale ? ' · older data' : ''}`;
 }
@@ -164,7 +176,8 @@ function averageCell(s, row, title) {
     const help = el('p', 'cell-note', 'Personal average. Save changes only in this browser. Leave blank to clear.');
     const save = el('button', 'average-edit', 'Save'), cancel = el('button', 'average-edit', 'Cancel');
     save.type = 'submit'; cancel.type = 'button';
-    const restore = () => { renderProps(); [...$('prop-results').querySelectorAll('[data-average-key]')].find(button => button.dataset.averageKey === key)?.focus(); };
+    const rowIndex = cell.parentElement.sectionRowIndex;
+    const restore = () => { renderProps(); $('prop-results').querySelectorAll('[data-average-key]')[rowIndex]?.focus(); };
     cancel.addEventListener('click', restore);
     form.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); restore(); } });
     input.addEventListener('input', () => input.setCustomValidity(''));
@@ -182,13 +195,14 @@ function averageCell(s, row, title) {
 }
 function renderProps() {
   const s = active, host = $('prop-results'); host.replaceChildren();
-  setStatus('props-status', s.propStatus || 'The selected game’s player props will appear here.', s.propError);
+  $('player-filters').hidden = $('prop-count').hidden = !s.rows.length;
+  setStatus('props-status', s.propStatus, s.propError);
   $('prop-side').value = s.side;
   $('player-search').value = s.playerSearch;
   $('prop-sort').value = s.sort; $('prop-page-size').value = String(s.pageSize);
   const available = s.config.markets.filter(([key]) => s.rows.some(row => row.market === key));
   if (!available.some(([key]) => key === s.marketFilter)) s.marketFilter = 'all';
-  $('prop-market').replaceChildren(new Option('All loaded markets', 'all'), ...available.map(([key, label]) => new Option(label, key)));
+  $('prop-market').replaceChildren(new Option('All markets', 'all'), ...available.map(([key, label]) => new Option(label, key)));
   $('prop-market').value = s.marketFilter;
   // Use the same player names for search and display, including legacy initials.
   const view = browseProps(s.rows.map(row => ({ ...row, player: playerIdentity(row.player).name, originalPlayer: row.player })), {
@@ -196,17 +210,18 @@ function renderProps() {
     marketOrder: s.config.markets.map(([key]) => key),
   });
   s.page = view.page;
-  $('prop-count').textContent = `${view.first}–${view.last} of ${view.total} matching props · ${view.players} players · ${s.rows.length} loaded`;
+  const filteredCount = view.total === s.rows.length ? '' : ` · ${s.rows.length} loaded`;
+  $('prop-count').textContent = `${view.first}–${view.last} of ${view.total} ${view.total === 1 ? 'prop' : 'props'} · ${view.players} ${view.players === 1 ? 'player' : 'players'}${filteredCount}`;
   $('prop-pagination').hidden = view.pages <= 1;
   $('prop-prev').disabled = view.page <= 1; $('prop-next').disabled = view.page >= view.pages;
   $('prop-page').replaceChildren(...Array.from({ length: view.pages }, (_, i) => new Option(String(i + 1), String(i + 1))));
   $('prop-page').value = String(view.page); $('prop-pages').textContent = `of ${view.pages}`;
-  if (!s.rows.length) { const empty = el('div', 'props-empty'); empty.append(el('h3', '', s.propsLoading ? 'LOADING PLAYER PROPS' : 'FIND YOUR ANGLE'), el('p', '', s.selected ? 'Choose your markets and load props to compare player lines and recent form.' : 'Select a matchup from the scoreboard to explore player props.')); host.append(empty); }
+  if (!s.rows.length && !s.propStatus && !s.selected) host.append(el('p', 'status', 'Select a matchup from the scoreboard to explore player props.'));
   if (s.rows.length && !view.total) host.append(el('p', 'status', 'No props match these filters. Reset filters to see all loaded results.'));
   if (view.total) {
     const rows = view.rows.map(row => ({ ...row, player: row.originalPlayer }));
     const section = el('section', 'prop-market');
-    const wrapper = el('div', 'table-wrap'); wrapper.tabIndex = 0; wrapper.setAttribute('aria-label', 'Player props table; scroll horizontally on smaller screens');
+    const wrapper = el('div', 'table-wrap');
     const table = el('table', 'props-table'), thead = el('thead'), tr = el('tr');
     for (const label of ['PLAYER', 'SIDE', 'LINE', 'BEST PRICE / BOOK', 'LAST-10 AVG']) { const th = el('th', '', label); th.scope = 'col'; tr.append(th); }
     const caption = el('caption', 'sr-only', `${s.config.label} player props. Each row is one player, market, side and exact line. ${s.sample ? 'Illustrative sample data.' : 'Loaded on demand.'}`);
@@ -226,7 +241,17 @@ function renderProps() {
       details.append(summary, list); offer.append(details); line.append(offer);
       line.append(averageCell(s, row, title)); tbody.append(line);
     }
-    table.append(caption, thead, tbody); wrapper.append(table); section.append(wrapper); host.append(section);
+    table.append(caption, thead, tbody);
+    // Preserve table semantics when small screens reflow rows into a grid.
+    table.setAttribute('role', 'table');
+    for (const group of [thead, tbody]) {
+      group.setAttribute('role', 'rowgroup');
+      for (const tr of group.rows) {
+        tr.setAttribute('role', 'row');
+        for (const cell of tr.cells) cell.setAttribute('role', group === thead ? 'columnheader' : 'cell');
+      }
+    }
+    wrapper.append(table); section.append(wrapper); host.append(section);
   }
   updatePropButtons();
 }
@@ -248,7 +273,7 @@ function loadSample() {
   s.selected = 's1'; s.markets = s.config.markets.slice(0, 3).map(([market]) => market);
   s.rows = groupProps(sampleProps(s.config.id, selectedGame(s), s.markets));
   s.error = false; s.status = 'Illustrative prices, rosters, and averages. Load schedule + lines for current data.';
-  s.propStatus = 'Sample props · prices are compared at the same exact line. Averages can be edited.';
+  s.propStatus = 'Sample props · Edit an average to save a personal comparison in this browser.';
   $('team-search').value = ''; renderDates(); renderAll();
 }
 async function loadProps() {
@@ -262,7 +287,7 @@ async function loadProps() {
     } else data = (await api(`/api/${s.config.id}/events/${encodeURIComponent(game.id)}/props?region=${s.region}&markets=${markets.join(',')}`)).data;
     if (ticket !== s.propRequest) return;
     s.rows = groupProps(data); s.page = 1;
-    s.propStatus = s.rows.length ? `${new Set(s.rows.map(row => row.market)).size} market(s) returned. Best prices are compared only at the same line. Enter an average or compute recent form.` : 'No props returned for these markets. Try other markets or another matchup.';
+    s.propStatus = s.rows.length ? (s.sample ? 'Sample props · Illustrative prices and rosters.' : 'Props loaded · Compute averages or add your own with Edit.') : s.sample ? 'No sample prices for this selection. Try the first sample matchup or load a current schedule.' : 'No props returned for these markets. Try other markets or another matchup.';
   } catch (error) { if (ticket === s.propRequest) { s.propStatus = `${error.message}${s.rows.length ? ' Previously loaded props are still displayed.' : ''}`; s.propError = true; } }
   finally { if (ticket === s.propRequest) { s.propsLoading = false; if (active === s) { renderMarkets(); renderProps(); } } }
 }
@@ -287,7 +312,7 @@ async function loadAverages() {
       storage[key] = { value: String(value.average), games: value.games, latestGame: item.latestGame, source: result.source, stale }; filled++;
     }
     saveStorage();
-    s.propStatus = `${filled} player-market average(s) filled from ${result.source}. Existing values were preserved.${result.partial ? ' One season could not be downloaded; coverage is incomplete.' : ''}${older ? ' Some logs are older; check the dates shown.' : ''} Blanks can be entered manually.${storageWarning ? ' Browser storage is unavailable; entries will not persist.' : ''}`;
+    s.propStatus = `${filled} ${filled === 1 ? 'average' : 'averages'} added from ${result.source}. Existing entries kept.${result.partial ? ' Some game logs are unavailable.' : ''}${older ? ' Some logs are older. Check the dates shown.' : ''}${storageWarning ? ' Browser storage is unavailable. Changes last for this session only.' : ''}`;
   } catch (error) { if (ticket === s.propRequest) { s.propStatus = `${error.message} You can enter averages manually.`; s.propError = true; } }
   finally { if (ticket === s.propRequest) { s.avgsLoading = false; if (active === s) renderProps(); } }
 }
@@ -317,18 +342,28 @@ for (const [id, field] of [['prop-market', 'marketFilter'], ['prop-sort', 'sort'
   $(id).addEventListener('change', () => { active[field] = field === 'pageSize' ? Number($(id).value) : $(id).value; active.page = 1; renderProps(); });
 }
 $('prop-reset').addEventListener('click', () => { active.playerSearch = ''; active.side = 'all'; active.marketFilter = 'all'; active.sort = 'market'; active.page = 1; renderProps(); });
-function goToPropPage(page) { active.page = page; renderProps(); $('prop-count').scrollIntoView({ block: 'nearest' }); }
+function goToPropPage(page) { active.page = page; renderProps(); $('prop-count').focus({ preventScroll: true }); $('prop-count').scrollIntoView({ block: 'start' }); }
 $('prop-prev').addEventListener('click', () => goToPropPage(active.page - 1));
 $('prop-next').addEventListener('click', () => goToPropPage(active.page + 1));
 $('prop-page').addEventListener('change', () => goToPropPage(Number($('prop-page').value)));
 $('filters-toggle').addEventListener('click', () => { const open = $('board-filters').hidden; $('board-filters').hidden = !open; $('filters-toggle').setAttribute('aria-expanded', String(open)); if (open) $('team-search').focus(); });
 $('region').addEventListener('change', () => {
-  active.region = $('region').value; active.request++; active.loading = false; resetDetail(active);
-  if (!active.sample) { active.events = active.events.map(({ bookmakers, ...game }) => game); active.status = 'Region changed. Reload lines for this region, or select a matchup to load props.'; active.error = false; }
+  active.region = $('region').value; active.request++; active.loading = false;
+  if (!active.sample) {
+    const id = active.selected;
+    resetDetail(active); active.selected = id;
+    active.events = active.events.map(({ bookmakers, ...game }) => game);
+    active.status = 'Region changed. Reload lines or load props for the selected matchup.'; active.error = false;
+  }
   renderAll();
 });
+// Keep the controls beside the market choices when the two columns stack.
+const stacked = matchMedia('(max-width: 980px)');
+function placePropActions() {
+  const actions = stacked.matches ? $('mobile-prop-actions') : document.querySelector('.control-bar .detail-actions');
+  actions.append($('load-props'), $('load-averages'));
+}
+stacked.addEventListener('change', placePropActions);
+placePropActions();
 $('edition-date').textContent = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).toUpperCase();
 leagueSwitch(active.config.id);
-api('/api/health').then(result => {
-  if (!result.configured && !active.loaded && !active.loading) setStatus('board-status', 'Live data is not configured on the server. Explore sample data while setup is completed.', true);
-}).catch(() => { if (!active.loaded && !active.loading) setStatus('board-status', 'The server is unavailable. You can still explore sample data.', true); });

@@ -1,5 +1,5 @@
 import { TEAMS, PLAYERS } from './identities.js';
-import { bestQuote, price } from './domain.js';
+import { gameLines, price } from './domain.js';
 const $ = id => document.getElementById(id);
 const node = (tag, className, text) => { const n = document.createElement(tag); if (className) n.className = className; if (text !== undefined) n.textContent = text; return n; };
 const time = iso => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
@@ -7,6 +7,15 @@ const date = iso => new Date(iso).toLocaleDateString([], { weekday: 'short', mon
 const dayKey = iso => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export function image(src, alt, className = '') { const img = node('img', className); img.src = src; img.alt = alt; img.addEventListener('error', () => { img.hidden = true; }); return img; }
 export function identity(name) { return Object.hasOwn(TEAMS, name) ? TEAMS[name] : { name, city: '', abbr: name.slice(0, 3), color: '#173a64' }; }
+// Choose the higher contrast of black and white using linear sRGB luminance.
+export function teamInk(color) {
+  const [r, g, b] = color.match(/[a-f\d]{2}/gi).map(hex => {
+    const c = parseInt(hex, 16) / 255;
+    return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+  });
+  const luminance = .2126 * r + .7152 * g + .0722 * b;
+  return (luminance + .05) / .05 > 1.05 / (luminance + .05) ? '#000' : '#fff';
+}
 export function playerIdentity(name) {
   const aliases = { 'J. Allen': 'Josh Allen', 'P. Mahomes': 'Patrick Mahomes', 'J. Cook': 'James Cook', 'T. Kelce': 'Travis Kelce' };
   const display = Object.hasOwn(aliases, name) ? aliases[name] : name;
@@ -29,14 +38,25 @@ export function renderScoreboard(s, select, sample) {
     card.setAttribute('aria-pressed', String(game.id === s.selected));
     card.append(node('span', 'sr-only', `Explore ${game.away_team} at ${game.home_team}. `));
     card.append(node('span', 'game-date', `${date(game.commence_time)} · ${time(game.commence_time)}`));
-    for (const team of [game.away_team, game.home_team]) {
-      const info = identity(team), quote = bestQuote(game.bookmakers, 'spreads', team);
+    const spread = gameLines(game, 'spreads')[0];
+    for (const [side, team] of [game.away_team, game.home_team].entries()) {
+      const info = identity(team), quote = spread?.offers[side][0];
       const row = node('span', 'rail-team'); if (info.logo) row.append(image(info.logo, ''));
       row.append(node('span', '', info.abbr), node('span', '', quote ? price(quote.point) : '—'));
       if (quote) row.title = `Spread ${price(quote.point)} · ${price(quote.price)} · ${quote.book}`;
       card.append(row);
     }
-    card.addEventListener('click', () => select(game.id)); host.append(card);
+    card.addEventListener('click', () => {
+      const changed = s.selected !== game.id;
+      select(game.id);
+      if (changed) host.querySelector('.game.selected')?.focus({ preventScroll: true });
+    });
+    host.append(card);
+  }
+  const selected = host.querySelector('.game.selected');
+  if (selected) {
+    const rail = host.getBoundingClientRect(), card = selected.getBoundingClientRect();
+    if (card.left < rail.left || card.right > rail.right) host.scrollLeft += card.left - rail.left;
   }
 }
 export function renderMatchup(s) {
@@ -53,9 +73,7 @@ export function renderMatchup(s) {
   for (const [name, side] of [[game.away_team, 'away'], [game.home_team, 'home']]) {
     const info = identity(name), panel = node('div', `hero-team ${side}`);
     panel.style.setProperty('--team-color', info.color);
-    // Ensure readable type even for teams with gold/yellow as their primary color.
-    const rgb = info.color.match(/[a-f\d]{2}/gi)?.map(v => parseInt(v, 16)) || [0,0,0];
-    if (rgb[0] * .299 + rgb[1] * .587 + rgb[2] * .114 > 165) panel.classList.add('dark-ink');
+    panel.style.color = teamInk(info.color);
     if (info.logo) panel.append(image(info.logo, `${name} logo`));
     const heading = node('p', 'team-name'); heading.append(node('span', '', info.city), node('span', '', info.name)); panel.append(heading);
     if (info.city.length > 10) heading.classList.add('long-city');
@@ -82,15 +100,31 @@ function renderLines(s, game) {
   }
   thead.append(header); const body = node('tbody');
   for (const [key, label] of [['h2h','MONEYLINE'], ['spreads','SPREAD'], ['totals','TOTAL']]) {
-    const row = node('tr'); row.append(node('td', '', label));
-    for (const [i, team] of [game?.away_team, game?.home_team].entries()) {
-      const side = i === 0 ? 'Over' : 'Under', quote = game && bestQuote(game.bookmakers, key, key === 'totals' ? side : team);
-      const td = node('td'); const number = quote ? key === 'h2h' ? price(quote.price) : key === 'spreads' ? price(quote.point) : `${i === 0 ? 'O' : 'U'} ${quote.point}` : '—';
-      td.append(node('span', `line-number${key === 'totals' ? ' total' : ''}`, number));
-      if (quote && key !== 'h2h') td.append(node('span', 'line-price', price(quote.price)));
-      td.append(node('span', 'book-name', quote?.book || (game ? 'Load lines' : 'Select game')));
-      row.append(td);
+    const row = node('tr'), heading = node('td', '', label);
+    const lines = gameLines(game, key);
+    const cells = [node('td'), node('td')];
+    row.append(heading, ...cells);
+    function display(line) {
+      for (const [i, td] of cells.entries()) {
+        const quote = line?.offers[i][0];
+        const number = quote ? key === 'h2h' ? price(quote.price) : key === 'spreads' ? price(quote.point) : `${i === 0 ? 'O' : 'U'} ${quote.point}` : '—';
+        td.replaceChildren(node('span', `line-number${key === 'totals' ? ' total' : ''}`, number));
+        if (quote && key !== 'h2h') td.append(node('span', 'line-price', price(quote.price)));
+        const missing = !game ? 'Select game' : game.bookmakers ? 'No quote' : 'Load lines';
+        td.append(node('span', 'book-name', quote?.book || missing));
+      }
     }
+    if (lines.length > 1) {
+      const selector = node('select', 'game-line-select');
+      selector.setAttribute('aria-label', key === 'spreads' ? 'Away team spread' : 'Game total');
+      for (const line of [...lines].sort((a, b) => a.point - b.point)) {
+        selector.add(new Option(key === 'spreads' ? price(line.point) : String(line.point), String(line.point)));
+      }
+      selector.value = String(lines[0].point);
+      selector.addEventListener('change', () => display(lines.find(line => line.point === Number(selector.value))));
+      heading.append(selector);
+    }
+    display(lines[0]);
     body.append(row);
   }
   table.append(thead, body); $('game-lines').replaceChildren(table);

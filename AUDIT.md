@@ -1,4 +1,50 @@
-# Security and SEO audit — November 24–29, 2026
+# The Matchup release checks
+
+## December 19, 2026
+
+The dependency review covered all five outstanding Dependabot updates. [PR
+#20](https://github.com/wpimedia1/The-Matchup/pull/20) synchronized CodeQL
+init and analysis at 4.39.7, grouped future updates, upgraded setup-node
+and Wrangler, and moved the container to a current Node 26 LTS image. [PR
+#21](https://github.com/wpimedia1/The-Matchup/pull/21) brought Wrangler to
+4.175.0. Node 22, 24 and 26, container, CodeQL and Cloudflare deployment checks
+passed. GitHub's [CodeQL advisory](https://github.com/github/codeql-action/security/advisories/GHSA-r4rr-x8p7-qv2x)
+concerns registry and external repository credentials. The workflow did not
+configure those inputs. No exposure of a production key was identified.
+
+The [statistics refresh](https://github.com/wpimedia1/The-Matchup/actions/runs/50533749669)
+completed successfully after adding recovery for temporary public-source
+errors and rejecting empty snapshots. Local generation produced all 30 NBA
+and 32 NFL summaries. These retries only cover public statistics downloads.
+
+### Public dashboard findings
+
+1. **Home and navigation.** Balanced the home heading, increased contrast
+   over arena artwork and reduced the mobile card height. The four bundled
+   fonts now total 159,660 bytes in WOFF2, down from 435,716 bytes in TTF.
+2. **Matchup selection.** Team names could be clipped by the diagonal panels
+   and overlap the center heading. The new layout sizes text and logos to the
+   available space. Chrome checks exercised all 62 team labels at eight widths
+   from 320 through 1680 pixels. Contrast now uses relative luminance.
+3. **Game lines.** Independent best-price selection previously put unlike
+   thresholds on the same row. Spreads now pair opposite signed points and
+   totals pair equal points. Visitors can select other lines already loaded.
+   Regression tests cover alternative thresholds and one-sided quotes.
+4. **Player props.** A phone visitor previously had to scroll sideways for
+   bookmaker prices and averages. The same rows now reflow into comparisons
+   that show both values. The mobile actions move next to market selection.
+   Browser tests covered player filtering, keyboard entry and cancellation,
+   pagination, loaded state and switching region. Date-only logs retain their
+   source calendar date across time zones.
+5. **MMA.** Checked region changes, live board, fight selection, detailed
+   markets and sample recovery. Market coverage varies per bookmaker.
+
+Checks use Chromium emulation and observed provider responses. They do not
+establish compatibility with every device, a full assistive-technology
+certification, or Google's indexing decisions. No analytics or new usage
+limits were added.
+
+## Previous security and SEO audit — November 24–29, 2026
 
 ## Scope and conclusion
 
