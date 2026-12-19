@@ -9,7 +9,7 @@ Compare NBA and NFL game lines, player props and recent averages, plus MMA fight
 
 ## Run locally
 
-Requires Node.js 22.14 or newer. There are no third-party runtime dependencies and no build step.
+Use Node.js 22.19 or newer for the development tools. CI covers Node 22, 24 and 26. The container uses Node 26 LTS. The Node server needs no third-party runtime dependencies or build step.
 
 ```powershell
 npm start

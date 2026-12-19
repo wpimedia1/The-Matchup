@@ -11,6 +11,7 @@ for (const league of Object.values(LEAGUES)) {
   await mkdir(new URL(`${league.id}/`, base), { recursive: true });
   for (const [team, snapshot] of snapshots) {
     if (!/^[A-Z0-9]+$/.test(team)) throw new Error('Invalid team filename');
+    if (!snapshot.players.length) throw new Error(`Empty ${league.label} team snapshot for ${team}. Retaining previous data.`);
     await writeFile(new URL(`${league.id}/${team}.json`, base), JSON.stringify(snapshot));
   }
   console.log(`${league.label}: ${snapshots.size} complete team summaries generated from ${data.rows.length} public game logs.`);

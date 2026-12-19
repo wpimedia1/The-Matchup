@@ -1,8 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bestQuote, groupProps, price } from '../public/domain.js';
-import { calculateAverages, parseCSV, statValue } from '../server/stats.js';
+import { calculateAverages, loadRows, parseCSV, statValue } from '../server/stats.js';
 import { LEAGUES } from '../public/leagues.js';
+
+test('public stats recover from a transient failure and flag empty seasons as incomplete', async () => {
+  let attempts = 0;
+  const data = await loadRows(LEAGUES.nba, async url => {
+    if (url.startsWith('https://api.github.com/')) {
+      if (++attempts === 1) return new Response('', { status: 503 });
+      return Response.json({ assets: [{ name: 'player_box_2025.csv' }, { name: 'player_box_2024.csv' }] });
+    }
+    return new Response(url.endsWith('2025.csv') ? 'game_id,points\nA,7' : 'game_id,points\n');
+  });
+  assert.equal(attempts, 2);
+  assert.equal(data.partial, true);
+  assert.equal(data.rows.length, 1);
+  await assert.rejects(loadRows(LEAGUES.nba, async () => new Response('', { status: 404 })), /HTTP 404/);
+});
 
 test('prop comparisons keep different lines separate, with matching prices and books', () => {
   const book = (title, point, value) => ({ title, markets: [{ key: 'player_points', outcomes: [{ name: 'Over', description: 'A Player', point, price: value }] }] });

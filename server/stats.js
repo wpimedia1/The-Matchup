@@ -88,9 +88,26 @@ export function calculateAverages(league, request, rows) {
 const cache = new Map();
 const pending = new Map();
 async function download(url, fetchImpl) {
-  const response = await fetchImpl(url, { signal: AbortSignal.timeout(45000), headers: { 'User-Agent': 'Against-All-Odds/1.0', Accept: 'application/vnd.github+json' } });
-  if (!response.ok) throw new Error('Stats source unavailable');
-  return response;
+  // Retry transient public-source failures within one shared timeout. Never retry paid odds.
+  const signal = AbortSignal.timeout(45000);
+  for (let attempt = 0; ; attempt++) {
+    let response;
+    try {
+      response = await fetchImpl(url, { signal, headers: { 'User-Agent': 'The-Matchup/1.0', Accept: url.startsWith('https://api.github.com/') ? 'application/vnd.github+json' : '*/*' } });
+    } catch (error) {
+      if (signal.aborted || attempt === 2) throw error;
+    }
+    if (response?.ok) return response;
+    const status = response?.status;
+    const retry = !response || [408, 429, 500, 502, 503, 504].includes(status) ||
+      (status === 403 && response.headers.get('x-ratelimit-remaining') === '0');
+    const wait = Math.max(1000 * 2 ** attempt, Number(response?.headers.get('retry-after') || 0) * 1000);
+    await response?.body?.cancel();
+    if (!retry || attempt === 2 || !Number.isFinite(wait) || wait > 10000) {
+      throw new Error(`Stats source unavailable (${new URL(url).hostname}, HTTP ${status})`);
+    }
+    await new Promise(resolve => setTimeout(resolve, wait));
+  }
 }
 export async function loadRows(league, fetchImpl = fetch) {
   const now = new Date(), year = now.getUTCFullYear();
@@ -106,15 +123,20 @@ export async function loadRows(league, fetchImpl = fetch) {
     urls = [season, season - 1].map(s => `https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_${s}.csv`);
     source = 'nflverse';
   }
-  const results = await Promise.allSettled(urls.map(async url => parseCSV(await (await download(url, fetchImpl)).text())));
+  const results = await Promise.allSettled(urls.map(async url => {
+    const seasonRows = parseCSV(await (await download(url, fetchImpl)).text());
+    if (!seasonRows.some(row => row.game_id)) throw new Error('Invalid season records');
+    return seasonRows;
+  }));
   let rows = results.filter(result => result.status === 'fulfilled').flatMap(result => result.value);
   if (!rows.length) throw new Error('No game logs available');
   if (league.id === 'nfl') {
     const schedule = parseCSV(await (await download('https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv', fetchImpl)).text());
     const dates = new Map(schedule.map(row => [row.game_id, row.gameday]));
     rows = rows.map(row => ({ ...row, gameday: dates.get(row.game_id) }));
+    if (!rows.some(row => row.gameday)) throw new Error('No matching schedule dates');
   }
-  return { rows, source, partial: results.some(result => result.status === 'rejected'), fetchedAt: new Date().toISOString() };
+  return { rows, source, partial: urls.length < 2 || results.some(result => result.status === 'rejected'), fetchedAt: new Date().toISOString() };
 }
 export async function loadAverages(league, request, fetchImpl = fetch) {
   // Cache large public stat files only; odds requests retain the original explicit-load behavior.
