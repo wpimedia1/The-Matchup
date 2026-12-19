@@ -8,7 +8,7 @@ serve the interactive dashboards.
 
 ## Node hosting
 
-Use a Node-capable web service with a current security release of Node 22 or 24.
+Use a current security release of Node 22 (22.19+), 24 or 26. The container uses Node 26 LTS.
 Install/check command: `npm ci --ignore-scripts && npm run check && npm test`.
 Start command: `npm start`. Health check: `/api/health`.
 

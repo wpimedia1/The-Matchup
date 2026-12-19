@@ -1,7 +1,7 @@
 # Contributing to The Matchup
 
 1. Fork the repository and create a focused branch.
-2. Use Node 22 or 24. Copy `.env.example` to `.env` only if you need live odds.
+2. Use a current Node 22 (22.19+), 24 or 26 release. Copy `.env.example` to `.env` only if you need live odds.
    Sample mode and automated tests work without credentials.
 3. Run `npm ci --ignore-scripts`, `npm run check`, and `npm test`.
 4. Stage the intended files, then run `npm run security:check`.
