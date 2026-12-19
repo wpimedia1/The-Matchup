@@ -6,3 +6,24 @@ footer nav{display:flex;gap:22px;margin-left:auto}footer nav a{font-size:13px;te
 .league-card.mma { border-color: #b67722; }
 @media (min-width: 880px) { .league-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 420px) { .league-tabs a { min-width: 58px; } }
+.home-intro h1, .page-intro h1 { text-wrap: balance; }
+.home-intro { padding-block: clamp(30px, 3vw, 48px); }
+.home-intro h1 { font-size: clamp(42px, 5.6vw, 84px); margin-block: 12px 18px; }
+.home-jump { margin-top: 24px; }
+.league-card .eyebrow { color: #fff; text-shadow: 0 1px 4px #081b34; }
+.league-card:after { background: linear-gradient(180deg, #081b3420, #081b34af 38%, #081b34f7); }
+.league-card:focus-visible { outline-offset: 2px; }
+@media (max-width: 879px) {
+  .league-cards { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .home-intro h1 { font-size: clamp(36px, 10.5vw, 50px); }
+  .home-intro, .home-method { padding-inline: 16px; }
+  .league-cards { padding: 16px; gap: 16px; }
+  .league-card, .card-copy { min-height: 240px; }
+  .card-copy { padding: 20px; }
+  .card-copy h2 { font-size: 60px; }
+  .card-copy p { font-size: 16px; }
+  .card-cta { margin-top: 18px; padding-top: 14px; }
+  .page-intro > p { font-size: 14px; }
+}

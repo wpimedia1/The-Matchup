@@ -1,7 +1,7 @@
-@font-face{font-family:Barlow;src:url('/assets/barlow-regular.ttf') format('truetype');font-weight:400;font-display:swap}
-@font-face{font-family:Barlow;src:url('/assets/barlow-semibold.ttf') format('truetype');font-weight:600 900;font-display:swap}
-@font-face{font-family:Sport;src:url('/assets/barlowcondensed-extrabold.ttf') format('truetype');font-weight:800;font-display:swap}
-@font-face{font-family:Sport;src:url('/assets/barlowcondensed-extrabolditalic.ttf') format('truetype');font-weight:800;font-style:italic;font-display:swap}
+@font-face{font-family:Barlow;src:url('/assets/barlow-regular.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:Barlow;src:url('/assets/barlow-semibold.woff2') format('woff2');font-weight:600 900;font-display:swap}
+@font-face{font-family:Sport;src:url('/assets/barlowcondensed-extrabold.woff2') format('woff2');font-weight:800;font-display:swap}
+@font-face{font-family:Sport;src:url('/assets/barlowcondensed-extrabolditalic.woff2') format('woff2');font-weight:800;font-style:italic;font-display:swap}
 :root{--navy:#081b34;--ink:#0b1425;--blue:#0754ce;--red:#c90027;--line:#d8dde4;--pale:#f2f4f7;--muted:#596373;--display:Sport,'Arial Narrow',Impact,sans-serif;--body:Barlow,Arial,sans-serif}
 *{box-sizing:border-box}html{scroll-padding-top:20px}body{margin:0;background:#fff;color:var(--ink);font:16px/1.4 var(--body)}button,input,select{font:inherit}button,a,input,select{outline-offset:4px}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #2383ed}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}p,h1,h2,h3{margin:0}a{color:inherit}button{transition:background .15s,border-color .15s}img{display:block;object-fit:contain}input,select{min-height:38px;border:1px solid #bbc2cc;border-radius:5px;background:#fff;color:var(--ink);padding:7px 11px}input[type=search]{max-width:100%}select{cursor:pointer}h2{font:800 44px/1 var(--display);letter-spacing:.1px}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.skip-link{position:fixed;top:-80px;left:16px;z-index:99;padding:12px;background:#fff}.skip-link:focus{top:10px}[hidden]{display:none!important}
 .masthead{display:flex;align-items:center;gap:30px;min-height:72px;padding:14px 30px;white-space:nowrap}.wordmark{font:italic 800 clamp(25px,2.65vw,39px)/1 var(--display);text-decoration:none;border-bottom:5px solid var(--red);padding-bottom:4px;letter-spacing:-.6px}.masthead-title{font:italic 800 clamp(21px,2.15vw,32px)/1 var(--display);border-left:2px solid var(--ink);padding-left:30px}.masthead time{margin-left:auto;font:800 18px/1 var(--display)}.session-menu{position:relative;border-left:1px solid #abb3bf;padding-left:24px;font-size:15px}.session-menu>summary{cursor:pointer;list-style:none}.session-menu>summary::-webkit-details-marker{display:none}.quota-card{position:absolute;z-index:20;right:0;top:35px;width:285px;padding:22px;background:#fff;border:1px solid var(--line);box-shadow:0 8px 30px #081b3420;white-space:normal;border-radius:5px}.quota-card h2{font-size:27px}.quota-numbers{display:flex;gap:24px;margin:18px 0}.quota-numbers>div{flex:1}.quota-numbers strong{display:block;font:800 32px var(--display)}.quota-numbers span,.quota-card p{font-size:12px;color:var(--muted)}.quota-card label{display:flex;align-items:center;justify-content:space-between;font-size:14px}.quota-card input{width:82px}.quota-card p{margin-top:15px}
@@ -22,16 +22,149 @@
 @media(min-width:1201px){
 .masthead{gap:32px}.wordmark{font-size:47px}.masthead-title{font-size:36px}.masthead time{font:600 17px var(--body)}
 .scoreboard{height:120px;min-height:120px;padding-block:11px}.rail-team{min-height:26px}.rail-team+.rail-team{margin-top:2px;padding-top:2px}.rail-team img{width:39px;height:27px}.game-date{font-size:13px}.rail-team{font-size:25px}
-.matchup-versus{height:176px;min-height:176px;grid-template-columns:32% 36% 32%}.hero-team{padding:0 16px;gap:6px}.hero-team img{width:190px;height:172px}.hero-team .team-name{font-size:38px}.hero-team .team-name span:first-child{white-space:nowrap;font-size:32px}.hero-team .team-name span:last-child{font-size:53px}.hero-center .matchup-title{font-size:70px;letter-spacing:-1px}.hero-center .kickoff{font-size:39px}.hero-team.home .team-name span:first-child{font-size:29px}
+.matchup-versus{grid-template-columns:32% 36% 32%}.hero-center .matchup-title{letter-spacing:-1px}
 .lines-section h2,.props-heading h2{font:900 43px/1.05 Arial,sans-serif;letter-spacing:-1.7px}.lines-table td{padding-block:16px}.line-number{font-size:43px}.player-name .name{font-size:27px}.player-photo{width:80px;height:80px}.props-table td{padding-block:8px}.props-table th{font-size:18px}.props-table th:nth-child(1){width:34%}.props-table th:nth-child(4){width:22%}.prop-line{font-size:34px}.book-details summary{font-size:30px}.avg-input{font-size:30px}
 }
 .state-bar{min-height:20px;margin-bottom:11px}.state-bar .status{font-size:11px}.props-heading{margin-bottom:13px}.prop-toolbar{margin-bottom:10px}.hero-team.home .team-name{text-align:center}
-@media(min-width:1201px){.masthead{height:72px;min-height:72px;padding-block:6px}.hero-center{padding:6px 8px;min-height:0}.hero-center .fixture-label{font-size:12px}.hero-center .matchup-title{line-height:.9;margin:6px -25px 2px}.hero-center .kickoff{font-size:35px}.hero-center .match-state{font-size:16px;margin-top:6px}.hero-team.away{clip-path:polygon(0 0,100% 0,88% 100%,0 100%)}.hero-team.home{clip-path:polygon(0 0,100% 0,100% 100%,12% 100%)}}
-@media(min-width:1201px){.hero-team img{width:220px;height:190px}.hero-team .team-name span:first-child{font-size:39px}.hero-team .team-name span:last-child{font-size:60px}.hero-team.home .team-name span:first-child{font-size:31px}.player-photo{height:75px;width:75px}.props-table td{padding-block:6px}.lines-table td{padding-block:12px}.line-price{display:inline;font-size:11px;margin-right:4px}.line-price+.book-name{display:inline;font-size:11px}.line-number{margin-bottom:5px}}
-.hero-center.long-fixture .matchup-title{font-size:clamp(28px,3.2vw,48px);white-space:normal}.hero-team .team-name{min-width:0}
-@media(min-width:1201px){.hero-team .team-name.long-city span:first-child{font-size:28px}.hero-team .team-name.long-name span:last-child{font-size:38px}}
-@media(max-width:640px){.hero-center.long-fixture .matchup-title{font-size:23px}}
-@media(min-width:1201px){.hero-center .matchup-title{font-size:82px}.hero-center.long-fixture .matchup-title{font-size:48px}.button{font:600 20px/1.2 var(--body);padding:11px 22px}}
-.prop-help{font-size:12px;line-height:1.5;color:#42546b;margin:0 0 12px}.prop-toolbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px;background:#edf1f6;border:1px solid #d6dfe9;border-radius:6px}.prop-toolbar label{min-width:0;font-size:12px;font-weight:600}.prop-toolbar label>span{display:block;margin-bottom:4px}.prop-toolbar input,.prop-toolbar select{width:100%;min-height:38px;height:auto;font-size:13px}.prop-count{font-size:12px;font-weight:600;min-height:18px;margin:12px 0}.prop-pagination{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;margin:16px 0}.prop-pagination[hidden]{display:none}.prop-pagination label{display:flex;gap:8px;align-items:center}.prop-pagination select{min-height:40px}.prop-pagination .button{font-size:16px}.average-value{display:block;font:800 26px/1.2 var(--display);overflow-wrap:anywhere}.average-edit{border:1px solid #9aabc0;border-radius:4px;background:#fff;color:#183c6a;min-height:32px;padding:4px 8px;font:600 12px var(--body);cursor:pointer;margin:4px 4px 0 0}.average-editor .avg-input{border:1px solid #6c829f;background:#fff;font-size:20px;min-height:38px;max-width:none}.average-editor .cell-note{font-size:11px}.props-table .player-name{min-height:44px}.props-table .player-photo{width:46px;height:46px}.props-table .player-name .name{font-size:21px}.props-table .prop-line,.props-table .book-details summary{font-size:24px}.props-table .book-details summary::after{content:'Compare books';display:block;font:600 10px var(--body);color:#244d81;margin-top:4px}.props-table th{white-space:normal}.props-table .book-details ul{overflow-wrap:anywhere}.props-table .cell-note{font-size:10px}.props-table .book-name{overflow-wrap:anywhere}
-@media(max-width:600px){.detail-actions{flex-wrap:wrap}.prop-toolbar{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px}.prop-toolbar label:first-child{grid-column:1/-1}.props-table{min-width:590px}.props-table .player-photo{display:none}.props-table .player-name .name{font-size:19px}.prop-pagination{gap:8px}.prop-pagination .button{padding:8px 12px}}
+@media(min-width:1201px){.masthead{height:72px;min-height:72px;padding-block:6px}.hero-center{padding:6px 8px;min-height:0}.hero-center .fixture-label{font-size:12px}.hero-center .matchup-title{line-height:.9;margin:6px 0 2px}.hero-center .kickoff{font-size:35px}.hero-center .match-state{font-size:16px;margin-top:6px}.hero-team.away{clip-path:polygon(0 0,100% 0,88% 100%,0 100%)}.hero-team.home{clip-path:polygon(0 0,100% 0,100% 100%,12% 100%)}}
+@media(min-width:1201px){.player-photo{height:75px;width:75px}.props-table td{padding-block:6px}.lines-table td{padding-block:12px}.line-price{display:inline;font-size:11px;margin-right:4px}.line-price+.book-name{display:inline;font-size:11px}.line-number{margin-bottom:5px}}
+.hero-team .team-name{min-width:0}
+@media(min-width:1201px){.button{font:600 20px/1.2 var(--body);padding:11px 22px}}
+.prop-help{font-size:12px;line-height:1.5;color:#42546b;margin:0 0 12px}.prop-toolbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px;background:#edf1f6;border:1px solid #d6dfe9;border-radius:6px}.prop-toolbar label{min-width:0;font-size:12px;font-weight:600}.prop-toolbar label>span{display:block;margin-bottom:4px}.prop-toolbar input,.prop-toolbar select{width:100%;min-height:38px;height:auto;font-size:13px}.prop-count{font-size:12px;font-weight:600;min-height:18px;margin:12px 0}.prop-pagination{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;margin:16px 0}.prop-pagination[hidden]{display:none}.prop-pagination label{display:flex;gap:8px;align-items:center}.prop-pagination select{min-height:40px}.prop-pagination .button{font-size:16px}.average-value{display:block;font:800 26px/1.2 var(--display);overflow-wrap:anywhere}.average-edit{border:1px solid #9aabc0;border-radius:4px;background:#fff;color:#183c6a;min-height:32px;padding:4px 8px;font:600 12px var(--body);cursor:pointer;margin:4px 4px 0 0}.average-editor .avg-input{border:1px solid #6c829f;background:#fff;font-size:20px;min-height:38px;max-width:none}.average-editor .cell-note{font-size:11px}.props-table .player-name{min-height:44px}.props-table .player-photo{width:46px;height:46px}.props-table .player-name .name{font-size:21px}.props-table .prop-line,.props-table .book-details summary{font-size:24px}.props-table th{white-space:normal}.props-table .book-details ul{overflow-wrap:anywhere}.props-table .cell-note{font-size:10px}.props-table .book-name{overflow-wrap:anywhere}
+@media(max-width:600px){.detail-actions{flex-wrap:wrap}.prop-toolbar{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px}.prop-toolbar label:first-child{grid-column:1/-1}.prop-pagination{gap:8px}.prop-pagination .button{padding:8px 12px}}
 .game{position:relative}
+
+/* Keep the team labels clear of the angled edges, even with long city names. */
+.matchup-versus { grid-template-columns: minmax(0,32fr) minmax(0,36fr) minmax(0,32fr); }
+.hero-center, .hero-team { min-width: 0; container-type: inline-size; }
+.hero-center .matchup-title {
+  white-space: normal; margin-inline: 0; line-height: 1; text-wrap: balance;
+  font-size: clamp(26px, 12cqi, 70px); overflow-wrap: anywhere;
+}
+.hero-center.long-fixture .matchup-title { font-size: clamp(22px, 10cqi, 52px); }
+.hero-team .team-name { text-align: center; overflow-wrap: anywhere; }
+.control-bar, .load-actions, .detail-actions { flex-wrap: wrap; }
+.masthead { flex-wrap: wrap; height: auto; }
+.lines-table .book-name { overflow-wrap: anywhere; }
+.game-line-select { display: block; margin-top: 7px; max-width: 100%; min-height: 36px; font: 600 16px var(--body); padding: 4px; }
+.lines-section .line-note { line-height: 1.5; }
+@media (min-width: 981px) {
+  .hero-team { padding: 12px 3%; gap: 3%; justify-content: center; }
+  .hero-team img { width: 40%; height: clamp(96px, 11vw, 160px); }
+  .hero-team .team-name { flex: 1; }
+  .hero-team .team-name span:first-child { font-size: 8cqi; }
+  .hero-team .team-name span:last-child { font-size: 12cqi; }
+  .hero-team .team-name.long-name span:last-child { font-size: 8cqi; }
+  .hero-team .team-name.long-city span:first-child { font-size: 7cqi; }
+}
+@media (min-width: 1201px) {
+  .hero-team.away { padding-right: 13%; }
+  .hero-team.home { padding-left: 13%; }
+}
+@media (max-width: 980px) {
+  .hero-team .team-name span { display: block; }
+  .hero-team .team-name { font-size: min(25px, 18cqi); }
+  .hero-team .team-name.long-city span:first-child,
+  .hero-team .team-name.long-name span:last-child { font-size: min(23px, 14cqi); }
+  .hero-center .matchup-title, .hero-center.long-fixture .matchup-title { font-size: min(42px, 17cqi); }
+  .hero-center.long-fixture .matchup-title { font-size: min(36px, 14cqi); }
+  .hero-center .match-state { overflow-wrap: anywhere; }
+  .comparison-desk { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 680px) {
+  .matchup-versus { grid-template-columns: minmax(0,30fr) minmax(0,40fr) minmax(0,30fr); }
+  .hero-center .kickoff { font-size: min(25px, 16cqi); }
+  .hero-team img { max-width: 85%; }
+  .load-actions .button { white-space: normal; }
+  .lines-table td:first-child { padding-left: 6px; font-size: clamp(16px,5vw,22px); }
+  .lines-table th:first-child { padding-left: 6px; }
+  .line-number.total { font-size: min(7vw,28px); }
+  .detail-actions .button { flex: 1; }
+  .board-filters input { min-width: 0; }
+  .market-line { align-items: flex-start; }
+  .prop-toolbar select, .prop-toolbar input { font-size: 16px; min-height: 42px; }
+  .prop-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .prop-toolbar label:first-child, .prop-toolbar label:nth-child(4) { grid-column: 1/-1; }
+  .prop-toolbar label:nth-child(2) select { padding-inline: 5px; }
+}
+@media (max-width: 380px) {
+  .region-field { width: 100%; }
+  .region-field select { flex: 1; }
+  .hero-team .team-name { font-size: 17cqi; }
+  .hero-center .fixture-label { font-size: 9px; }
+  .lines-table td { padding-inline: 4px; }
+  .lines-table .line-number { font-size: 29px; }
+  .lines-table .line-number.total { font-size: 22px; }
+}
+
+/* The same semantic rows become two-tier comparisons on small screens. */
+.prop-help, .prop-count, .props-section > .status, .state-bar .status, .line-note { font-size: 13px; }
+.prop-help { max-width: 72ch; }
+.prop-count { scroll-margin-top: 12px; }
+.props-section > .status { margin: 8px 0 12px; }
+.prop-help { margin-bottom: 0; }
+#props-matchup { font: 600 15px/1.4 var(--body); color: #344965; margin: -5px 0 14px; }
+#mobile-prop-actions:empty, #props-status:empty { display: none; }
+#mobile-prop-actions { margin: 0 0 12px; }
+@media (max-width: 980px) {
+  .control-bar .detail-actions { width: auto; margin-left: 0; }
+  .region-field { width: 100%; }
+  .region-field select { min-width: 90px; }
+  #mobile-prop-actions { justify-content: flex-start; }
+  #mobile-prop-actions .button { min-height: 44px; }
+}
+@media (max-width: 640px) {
+  .control-bar .detail-actions { width: 100%; }
+  .region-field select { flex: 1; }
+  .props-heading h2, .lines-section h2 { font-size: 32px; letter-spacing: -.8px; }
+  .line-note { margin-bottom: 0; }
+}
+.mode-label, .board-filters, .player-meta, .market-more { font-size: 12px; }
+.market-more, .text-button { min-height: 36px; }
+.prop-toolbar label { font-size: 13px; }
+.prop-toolbar .text-button { font-size: 14px; }
+.props-section .props-table td { padding-block: 10px; }
+.market-pill:has(input:focus-visible) { outline-color: #154f97; outline-offset: 3px; }
+.props-table .cell-note, .props-table .comparison, .props-table .player-meta { font-size: 12px; }
+.props-table .book-details summary { min-height: 44px; }
+.props-table .book-details summary .book-name { font: 600 13px/1.25 var(--body); }
+.props-table .book-details summary::after { content: 'Show prices ▾'; display: block; font: 600 12px var(--body); color: #164f97; margin-top: 4px; }
+.props-table .book-details[open] summary::after { content: 'Hide prices ▴'; }
+.props-table .book-details ul { font-size: 13px; }
+.props-table .average-edit { min-height: 36px; font-size: 14px; }
+.props-table .average-value { display: inline-block; vertical-align: middle; margin-right: 6px; }
+@media (min-width:981px) and (max-width:1100px) {
+  .lines-table td:first-child, .lines-table th:first-child { font-size: 19px; padding-left: 6px; }
+}
+@media (max-width: 710px) {
+  .table-wrap { margin: 0; padding: 0; overflow: visible; }
+  .props-table { display: block; min-width: 0; }
+  .props-table thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .props-table tbody { display: grid; gap: 12px; }
+  .props-table tbody tr {
+    display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(54px,.68fr) minmax(66px,.78fr);
+    border: 1px solid #ccd6e2; border-radius: 8px;
+    background: #fff;
+  }
+  .props-table td, .props-table td:first-child { min-width: 0; padding: 10px; border: 0; }
+  .props-table td:nth-child(-n+3) { background: #edf3fa; align-content: center; }
+  .props-table td:first-child { grid-column: 1/3; border-radius: 8px 0 0; }
+  .props-table .player-photo { display: none; }
+  .props-table .player-name { min-height: 0; }
+  .props-table .player-name .name { font-size: 21px; }
+  .props-table .player-meta { margin-top: 3px; color: #344965; }
+  .props-table .side-cell { font-size: 18px; padding-right: 0; color: #174988; }
+  .props-table .prop-line { border-radius: 0 8px 0 0; }
+  .props-table td:nth-child(4) { grid-column: 1/3; }
+  .props-table td:nth-child(5) { grid-column: 3/5; border-left: 1px solid #d8e0ea; }
+  .props-table td:nth-child(4)::before, .props-table td:nth-child(5)::before {
+    display: block; font: 600 11px var(--body); color: #435871; letter-spacing: .06em; margin-bottom: 5px;
+  }
+  .props-table td:nth-child(4)::before { content: 'BEST PRICE / BOOK'; }
+  .props-table td:nth-child(5)::before { content: 'LAST-10 AVG'; }
+  .props-table .average-value { font-size: 23px; }
+  .props-table .average-edit { margin: 0; }
+  .props-table .average-editor .average-edit { margin-top: 6px; }
+  .props-table .book-details summary .book-name { margin-top: 3px; }
+  .props-table .book-details ul { padding-left: 14px; }
+}

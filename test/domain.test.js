@@ -1,8 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bestQuote, groupProps, price } from '../public/domain.js';
+import { bestQuote, gameLines, groupProps, price } from '../public/domain.js';
 import { calculateAverages, loadRows, parseCSV, statValue } from '../server/stats.js';
 import { LEAGUES } from '../public/leagues.js';
+
+test('game lines compare matching sides, retain alternatives and show missing offers honestly', () => {
+  const book = (title, point, total, away, home) => ({ title, markets: [
+    { key: 'spreads', outcomes: [{ name: 'A', point, price: away }, { name: 'B', point: -point, price: home }] },
+    { key: 'totals', outcomes: [{ name: 'Over', point: total, price: away }, { name: 'Under', point: total, price: home }] }
+  ] });
+  const game = { away_team: 'A', home_team: 'B', bookmakers: [
+    book('First', -4, 212.5, -105, -110), book('Second', -4, 212.5, -115, -100),
+    book('Third', -3.5, 213.5, 115, 120), book('Fourth', -2, 211, null, 140),
+  ] };
+  for (const market of ['spreads', 'totals']) {
+    const lines = gameLines(game, market);
+    assert.equal(lines.length, 3);
+    assert.deepEqual(lines[0].offers.map(list => list[0].book), ['First', 'Second']);
+    assert.deepEqual(lines[0].offers.map(list => list[0].point), market === 'spreads' ? [-4, 4] : [212.5, 212.5]);
+    assert.equal(lines[1].offers[0][0].price, 115);
+    assert.equal(lines[2].offers[0].length, 0);
+    assert.equal(lines[2].offers[1][0].price, 140);
+  }
+});
 
 test('public stats recover from a transient failure and flag empty seasons as incomplete', async () => {
   let attempts = 0;

@@ -15,6 +15,27 @@ export function bestQuote(books, market, name) {
   return quotes(books, market, name).sort((a, b) => b.price - a.price)[0];
 }
 
+// A spread is indexed by the away team's signed line. Both totals share a
+// threshold. Prefer a two-sided comparison with the widest book coverage.
+export function gameLines(game, market) {
+  if (!game) return [];
+  const names = market === 'totals' ? ['Over', 'Under'] : [game.away_team, game.home_team];
+  const lines = new Map();
+  for (const [side, name] of names.entries()) {
+    for (const quote of quotes(game.bookmakers, market, name)) {
+      if (market !== 'h2h' && !Number.isFinite(quote.point)) continue;
+      const point = market === 'h2h' ? null : market === 'spreads' && side === 1 ? -quote.point : quote.point;
+      if (!lines.has(point)) lines.set(point, { point, offers: [[], []] });
+      lines.get(point).offers[side].push(quote);
+    }
+  }
+  const count = offers => new Set(offers.map(q => q.book)).size;
+  return [...lines.values()].map(({ point, offers }) => {
+    for (const list of offers) list.sort((a, b) => b.price - a.price || a.book.localeCompare(b.book));
+    return { point, offers, coverage: Math.min(...offers.map(count)), books: count(offers.flat()) };
+  }).sort((a, b) => b.coverage - a.coverage || b.books - a.books || a.point - b.point);
+}
+
 export function groupProps(data) {
   const groups = new Map();
   for (const book of Array.isArray(data?.bookmakers) ? data.bookmakers : []) for (const market of Array.isArray(book?.markets) ? book.markets : []) {
