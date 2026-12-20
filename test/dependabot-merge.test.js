@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { permittedChange, requestReview, review } from '../scripts/dependabot-merge.mjs';
+import { mergeEnabled, permittedChange, requestReview, review } from '../scripts/dependabot-merge.mjs';
 
 const repo = { full_name: 'wpimedia1/The-Matchup' };
 const bot = { id: 49699333, login: 'dependabot[bot]' };
@@ -61,6 +61,15 @@ test('only a live, green Dependabot update requests a squash of the verified hea
   const live = fixture();
   assert.match(review(1, live.api, false), /Merged/);
   assert.deepEqual(live.writes, [{ sha: head, merge_method: 'squash' }]);
+});
+
+test('only the merge job reads the protected setting, and cannot accept an override', () => {
+  const restricted = () => assert.fail('review token cannot read merge settings');
+  assert.equal(mergeEnabled(true, 'true', restricted), true);
+  assert.equal(mergeEnabled(true, 'false', restricted), false);
+  assert.equal(mergeEnabled(true, '', restricted), true);
+  assert.equal(mergeEnabled(false, 'true', () => ({ allow_auto_merge: false })), false);
+  assert.throws(() => mergeEnabled(false, 'true', () => ({})), /Cannot read/);
 });
 
 test('only root dependency files defer owner requests', () => {

@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { appendFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { pathToFileURL } from 'node:url';
 
@@ -148,14 +149,24 @@ export function requestReview(number, api = github, dryRun = true, enabled = tru
   return 'Requested review: ' + decision.reason;
 }
 
+export function mergeEnabled(notify, reported, api = github) {
+  // GitHub omits allow_auto_merge from responses to the review job's token.
+  // If the merge job was skipped, still report failures and manual changes,
+  // without assuming that all pending updates require human review.
+  if (notify) return reported !== 'false';
+  const enabled = api('').allow_auto_merge;
+  if (typeof enabled !== 'boolean') throw new Error('Cannot read the repository auto-merge setting');
+  return enabled;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const example = process.env.REPLAY_PR;
   const apply = process.env.GITHUB_REPOSITORY === repo && process.env.GITHUB_REF === 'refs/heads/main' &&
     ['workflow_run', 'schedule'].includes(process.env.GITHUB_EVENT_NAME) && !example;
-  const enabled = github('').allow_auto_merge;
-  if (typeof enabled !== 'boolean') throw new Error('Cannot read the repository auto-merge setting');
-  console.log('Repository auto-merge enabled: ' + enabled);
   const notify = process.argv[2] === '--request-review';
+  const enabled = mergeEnabled(notify, process.env.AUTO_MERGE_ENABLED);
+  if (!notify && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, 'enabled=' + enabled + '\n');
+  console.log('Repository auto-merge enabled: ' + (notify ? process.env.AUTO_MERGE_ENABLED || 'unknown' : enabled));
   if (!notify && apply && !enabled) {
     console.log('Automatic merging disabled in repository settings.');
   } else {
