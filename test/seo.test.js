@@ -55,6 +55,24 @@ test('crawl files contain only canonical pages, while errors retain real statuse
   const api = await get('/api/missing'); assert.equal(api.status, 404); assert.match(api.headers.get('content-type'), /application\/json/);
   assert.equal(api.headers.get('x-robots-tag'), 'noindex');
 });
+
+test('responsive artwork is available before JavaScript and stays specific to the selected sport', async t => {
+  const { get } = await site(t);
+  const home = await (await get('/')).text();
+  for (const sport of ['nba', 'nfl']) {
+    const html = await (await get('/' + sport + '/')).text();
+    const banner = html.match(/<img id="stadium-image"[^>]*>/)[0];
+    for (const width of [900, 1440]) {
+      const path = `/assets/stadium-${sport}-${width}.webp`;
+      assert.ok(home.includes(path + ' ' + width + 'w'));
+      assert.ok(banner.includes(path + ' ' + width + 'w'));
+      const response = await get(path);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('content-type'), 'image/webp');
+      assert.equal(Buffer.from(await response.arrayBuffer()).subarray(8, 12).toString(), 'WEBP');
+    }
+  }
+});
 test('canonical redirects preserve queries and methods without changing local hosts or trusting URL input', async t => {
   const { get } = await site(t);
   for (const [path, expected] of [['/mma.html?q=1', '/mma/?q=1'], ['/index.html', '/'], ['/nba', '/nba/'], ['/nfl.html', '/nfl/'], ['/nba/index.html?x=1', '/nba/?x=1']]) {

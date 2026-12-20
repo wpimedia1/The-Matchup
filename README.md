@@ -107,6 +107,8 @@ The original typographic social preview and raster icons can be regenerated with
 
 Arena images are delivered as WebP. Run
 `python scripts/encode-stadium-assets.py` with Pillow to regenerate the NBA/NFL
-copies from their checked-in PNG originals. The MMA WebP is checked in directly;
+copies from their checked-in PNG originals. After `npm ci --ignore-scripts`,
+run `node scripts/build-stadium-previews.mjs` to rebuild the 900 and 1440 pixel
+responsive versions for the home cards and dashboards. The MMA WebP is checked in directly;
 the encoder does not regenerate it. This developer utility is not part of
 deployment or the runtime container.

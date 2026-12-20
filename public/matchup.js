@@ -1,4 +1,5 @@
 import { TEAMS, PLAYERS } from './identities.js';
+import { stadiumSources } from './site.js';
 import { gameLines, price } from './domain.js';
 const $ = id => document.getElementById(id);
 const node = (tag, className, text) => { const n = document.createElement(tag); if (className) n.className = className; if (text !== undefined) n.textContent = text; return n; };
@@ -54,15 +55,23 @@ export function renderScoreboard(s, select, sample) {
     host.append(card);
   }
   const selected = host.querySelector('.game.selected');
-  if (selected) {
+  requestAnimationFrame(() => {
+    if (!selected || !selected.isConnected) return;
+    if (selected === host.firstElementChild) { host.scrollLeft = 0; return; }
     const rail = host.getBoundingClientRect(), card = selected.getBoundingClientRect();
     if (card.left < rail.left || card.right > rail.right) host.scrollLeft += card.left - rail.left;
-  }
+  });
 }
 export function renderMatchup(s) {
   const game = s.events.find(item => item.id === s.selected), host = $('selected-matchup'); host.replaceChildren();
-  $('stadium-image').src = `/assets/stadium-${s.config.id}.webp`;
-  $('league-logo').src = `/assets/${s.config.id}.png`; $('league-logo').alt = s.config.label;
+  const stadium = $('stadium-image'), logo = $('league-logo');
+  const src = `/assets/stadium-${s.config.id}.webp`;
+  if (stadium.getAttribute('src') !== src) {
+    stadium.srcset = stadiumSources(s.config.id);
+    stadium.src = src;
+    logo.src = `/assets/${s.config.id}.png`;
+    logo.alt = s.config.label;
+  }
   if (!game) {
     const a = node('div', 'hero-team empty'), b = node('div', 'hero-team empty'), center = node('div', 'hero-center');
     a.append(image(`/assets/${s.config.id}.png`, s.config.label)); b.append(node('p', 'team-name', 'YOUR GAME. YOUR ANGLE.'));
