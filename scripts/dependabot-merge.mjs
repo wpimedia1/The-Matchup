@@ -3,6 +3,8 @@ import { isDeepStrictEqual } from 'node:util';
 import { pathToFileURL } from 'node:url';
 
 const repo = 'wpimedia1/The-Matchup';
+const owner = 'wpimedia1';
+const managedFiles = ['Dockerfile', 'package.json', 'package-lock.json'];
 const bot = user => user?.id === 49699333 && user.login === 'dependabot[bot]';
 const sha = /^[a-f0-9]{40}$/;
 const version = /^(\d+)\.(\d+)\.(\d+)$/;
@@ -57,39 +59,93 @@ export function ready(pr, checkedHead, runs) {
     runs.check_runs.some(c => c.name === 'CodeQL' && c.app.id === 57789);
 }
 
-function github(path, body) {
+function github(path, body, method = 'PUT') {
   const args = ['api', 'repos/' + repo + path];
-  if (body) args.push('--method', 'PUT', '--input', '-');
+  if (body) args.push('--method', method, '--input', '-');
   return JSON.parse(execFileSync('gh', args, {
     encoding: 'utf8', maxBuffer: 4 * 1024 * 1024, input: body ? JSON.stringify(body) : undefined,
   }));
 }
 
-export function review(number, api = github, dryRun = true) {
-  if (!/^[1-9]\d*$/.test(String(number))) throw new Error('Invalid PR number');
-  const path = '/pulls/' + number;
-  const pr = api(path);
-  if (!bot(pr.user) || pr.commits !== 1 || pr.changed_files < 1 || pr.changed_files > 2) return 'Manual review';
+function assess(pr, path, api, files) {
+  if (!bot(pr.user) || pr.commits !== 1 || pr.changed_files < 1 || pr.changed_files > 2)
+    return { attention: true, reason: 'Manual review' };
   const head = pr.head.sha;
   const commits = api(path + '/commits');
-  if (commits.length !== 1 || !trusted(pr, commits[0])) return 'Untrusted or outdated head';
-  const files = api(path + '/files');
+  if (commits.length !== 1 || !trusted(pr, commits[0])) {
+    // Dependabot rebases automatically after another update lands.
+    const behind = commits.length === 1 && commits[0].parents.length === 1 &&
+      commits[0].parents[0].sha !== pr.base.sha && pr.mergeable !== false;
+    return { attention: !behind, reason: 'Untrusted or outdated head' };
+  }
+  files ??= api(path + '/files');
   if (files.length !== pr.changed_files || files.some(f => f.status !== 'modified' ||
-      !['Dockerfile', 'package.json', 'package-lock.json'].includes(f.filename))) return 'Manual review';
+      !managedFiles.includes(f.filename))) return { attention: true, reason: 'Manual review' };
   // Read immutable blobs as data only. Never check out or run a PR branch.
   const read = ref => Object.fromEntries(files.map(({ filename }) => {
     const blob = api('/contents/' + filename + '?ref=' + ref);
     if (blob.type !== 'file' || blob.encoding !== 'base64') throw new Error('Unexpected file type');
     return [filename, Buffer.from(blob.content, 'base64').toString('utf8')];
   }));
-  if (!permittedChange(read(pr.base.sha), read(head))) return 'Outside the low-risk policy';
+  if (!permittedChange(read(pr.base.sha), read(head)))
+    return { attention: true, reason: 'Outside the low-risk policy' };
   const runs = api('/commits/' + head + '/check-runs?filter=latest&per_page=100');
   const latest = api(path);
-  if (latest.base.sha !== pr.base.sha || !ready(latest, head, runs)) return 'Eligible change, but closed, held, stale or checks incomplete';
+  if (latest.base.sha !== pr.base.sha || !ready(latest, head, runs)) {
+    const failed = runs.check_runs.some(c => c.head_sha === head && c.status === 'completed' &&
+      ['failure', 'timed_out', 'action_required', 'startup_failure'].includes(c.conclusion));
+    return { attention: failed || latest.mergeable === false || latest.labels.some(l => l.name === 'manual-review'),
+      reason: failed ? 'Failed checks' : 'Eligible change, but closed, held, stale or checks incomplete' };
+  }
+  return { eligible: true, reason: 'Eligible' };
+}
+
+function pullPath(number) {
+  if (!/^[1-9]\d*$/.test(String(number))) throw new Error('Invalid PR number');
+  return '/pulls/' + number;
+}
+
+export function review(number, api = github, dryRun = true) {
+  const path = pullPath(number);
+  const pr = api(path);
+  const decision = assess(pr, path, api);
+  if (!decision.eligible) return decision.reason;
   if (dryRun) return 'Eligible, dry run only';
-  const result = api(path + '/merge', { sha: head, merge_method: 'squash' });
+  const result = api(path + '/merge', { sha: pr.head.sha, merge_method: 'squash' });
   if (!result.merged) throw new Error('GitHub did not merge the checked head');
   return 'Merged ' + result.sha;
+}
+
+function needsOwner(pr) {
+  return pr.base.repo.full_name === repo && pr.base.ref === 'main' && pr.state === 'open' &&
+    !pr.draft && !pr.merged && pr.user.login !== owner &&
+    !pr.requested_reviewers.some(r => r.login === owner);
+}
+
+export function requestReview(number, api = github, dryRun = true, enabled = true, now = Date.now()) {
+  const path = pullPath(number);
+  const pr = api(path);
+  if (!needsOwner(pr) || !pr.changed_files || pr.changed_files > managedFiles.length)
+    return 'No owner request needed';
+  const files = api(path + '/files');
+  if (files.length !== pr.changed_files || files.some(f => !managedFiles.includes(f.filename)))
+    return 'Covered by CODEOWNERS';
+
+  const decision = assess(pr, path, api, files);
+  // Allow pending scans, transient cancellations and automatic rebases to settle.
+  const stalled = now - Date.parse(pr.created_at) >= 24 * 60 * 60 * 1000;
+  if (enabled && !decision.attention && !stalled) return 'Quiet: ' + decision.reason;
+
+  // Honor reviews and removed requests even after the reviewer leaves the queue.
+  const events = api('/issues/' + number + '/events?per_page=100');
+  if (events.some(e => e.requested_reviewer?.login === owner) ||
+      api(path + '/reviews?per_page=100').some(r => r.user?.login === owner)) return 'Owner already involved';
+  const latest = api(path);
+  if (!needsOwner(latest) || latest.head.sha !== pr.head.sha || latest.base.sha !== pr.base.sha)
+    return 'PR changed during review';
+  if (dryRun) return 'Would request review: ' + decision.reason;
+  api(path + '/requested_reviewers', { reviewers: [owner] }, 'POST');
+  return 'Requested review: ' + decision.reason;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -99,13 +155,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const enabled = github('').allow_auto_merge;
   if (typeof enabled !== 'boolean') throw new Error('Cannot read the repository auto-merge setting');
   console.log('Repository auto-merge enabled: ' + enabled);
-  if (apply && !enabled) {
+  const notify = process.argv[2] === '--request-review';
+  if (!notify && apply && !enabled) {
     console.log('Automatic merging disabled in repository settings.');
   } else {
-    const candidates = example ? [{ number: example }] : github('/pulls?state=open&base=main&per_page=100').filter(pr => bot(pr.user));
+    const candidates = example ? [{ number: example }] : github('/pulls?state=open&base=main&per_page=100')
+      .filter(pr => notify ? needsOwner(pr) : bot(pr.user));
     console.log((apply ? 'Automatic' : 'Read-only') + ' review of ' + candidates.length + ' PR(s)');
     for (const pr of candidates) {
-      const result = review(pr.number, github, !apply);
+      const result = notify ? requestReview(pr.number, github, !apply, enabled) : review(pr.number, github, !apply);
       console.log('#' + pr.number + ' ' + result);
       if (result.startsWith('Merged ')) break; // Other branches must be current against the new main.
     }

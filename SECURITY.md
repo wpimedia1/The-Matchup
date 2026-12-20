@@ -65,7 +65,7 @@ additional guard, not a guarantee that every possible secret format is detected.
 After CI or CodeQL succeeds on a Dependabot branch, the maintenance workflow
 checks open updates against current main. A daily retry handles delayed scan
 results and rebases. Manual runs are read-only, including optional replay of
-a past PR. The job reads its policy from a specific main commit. It never
+a past PR. Both jobs read their policy from a specific main commit. Neither
 checks out or executes PR files, restores caches, or uses a personal token.
 
 Only a single verified Dependabot commit from this repository is eligible.
@@ -80,7 +80,20 @@ commit must also succeed. GitHub must report a clean, current merge state.
 The job requests a squash for that exact SHA and cannot bypass branch rules.
 It never submits an approval. Use a `hold`, `do-not-merge` or `manual-review`
 label to exclude an update. Turning off **Allow auto-merge** in repository
-settings pauses automatic maintenance. Code-owner notifications can still arrive.
+settings pauses automatic merging and routes updates to manual review.
+
+### Review notifications
+
+Only the root `package.json`, `package-lock.json` and `Dockerfile` defer
+automatic code-owner requests. All other paths retain the default owner.
+After CI or CodeQL finishes, including failures, a separate job with read-only
+access to repository contents can request the owner's review. It checks PRs
+that touch only the three listed files, including contributor PRs. It requests
+review for changes outside the automatic policy, failed checks and conflicts.
+Routine pending checks and automatic rebases stay quiet. The job also checks
+daily and escalates unresolved PRs once they are at least 24 hours old.
+It skips drafts, the owner's own PRs and previous review requests or reviews.
+Keep this workflow enabled while the three CODEOWNERS exceptions are in place.
 
 ## Asset maintenance utility
 
