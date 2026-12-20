@@ -72,7 +72,11 @@ test('untrusted, stale, held, sensitive or insufficiently checked PRs cannot mer
     s => { s.checks.pop(); },
     s => { s.checks.push({ ...s.checks[0], name: 'Another check', conclusion: 'failure' }); },
     s => { s.after['.github/workflows/ci.yml'] = 'changed'; s.pr.changed_files++; },
-    s => { s.after['package.json'] = s.after['package.json'].replace('{', '{"scripts":{"install":"changed"},'); },
+    s => {
+      const manifest = JSON.parse(s.after['package.json']);
+      manifest.scripts = { install: 'changed' };
+      s.after['package.json'] = JSON.stringify(manifest, null, 2);
+    },
     s => { s.after['package-lock.json'] = s.after['package-lock.json'].replace('registry.npmjs.org', 'other.invalid'); },
     s => { s.after['package-lock.json'] = s.after['package-lock.json'].replace('"dev":true', '"dev":true,"hasInstallScript":true'); },
     s => { Object.assign(s.after, manifests('5.0.0')); },
