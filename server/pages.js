@@ -1,7 +1,7 @@
 import { fightPage } from './fight-page.js';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { PAGES, ORIGIN, structuredData } from '../public/site.js';
+import { PAGES, ORIGIN, structuredData, stadiumSources } from '../public/site.js';
 import { SECURITY_HEADERS } from './api.js';
 
 const template = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
@@ -44,12 +44,16 @@ export function renderPage(key) {
       .replace('<body>', `<body data-league="${key}">`)
       .replace(/<nav class="league-nav"[\s\S]*?<\/nav>/, nav(key))
       .replace('<main id="main">', `<main id="main"><section class="page-intro"><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">The Matchup</a><span aria-hidden="true">/</span><span id="breadcrumb-league" aria-current="page">${key.toUpperCase()}</span></nav><h1 id="page-title">${escape(p.heading)}</h1><p id="page-intro">${escape(p.intro)}</p></section>`)
-      .replace('/assets/stadium-nfl.webp', `/assets/stadium-${key}.webp`)
+      .replace('src="/assets/stadium-nfl.webp"', `src="/assets/stadium-${key}.webp" srcset="${stadiumSources(key)}" sizes="(max-width: 1680px) 100vw, 1680px"`)
       .replace('src="/assets/nfl.png" alt="NFL"', `src="/assets/${key}.png" alt="${key.toUpperCase()}"`)
       .replace(/<footer>[\s\S]*?<\/footer>/, footer);
   }
   const content = key === 'home' ? `<section class="home-intro"><p class="eyebrow">BASKETBALL. FOOTBALL. MIXED MARTIAL ARTS.</p><h1>${escape(PAGES.home.heading)}</h1><p class="home-deck">${escape(PAGES.home.intro)}</p><a class="home-jump" href="#leagues">CHOOSE YOUR LEAGUE <span aria-hidden="true">↓</span></a></section>
-<section id="leagues" class="league-cards" aria-label="Choose your league">${cards.map(([key, location, description]) => `<a class="league-card ${key}" href="/${key}/"><img src="/assets/stadium-${key}.webp" alt="" width="${key === 'mma' ? 1200 : 2172}" height="${key === 'mma' ? 480 : 724}" ${key === 'nba' ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"><div class="card-copy"><span class="eyebrow">${location.toUpperCase()}</span><h2>${key.toUpperCase()}</h2><p>${description}</p><span class="card-cta">EXPLORE ${key.toUpperCase()} MATCHUPS <span aria-hidden="true">↗</span></span></div></a>`).join('')}</section>
+<section id="leagues" class="league-cards" aria-label="Choose your league">${cards.map(([key, location, description]) => {
+  const image = key === 'mma' ? 'src="/assets/stadium-mma.webp" width="1200" height="480"'
+    : `src="/assets/stadium-${key}-900.webp" srcset="${stadiumSources(key)}" sizes="(max-width: 879px) 100vw, 520px" width="900" height="300"`;
+  return `<a class="league-card ${key}" href="/${key}/"><img ${image} alt="" ${key === 'nba' ? 'fetchpriority="high"' : 'loading="lazy" fetchpriority="low"'} decoding="async"><div class="card-copy"><span class="eyebrow">${location.toUpperCase()}</span><h2>${key.toUpperCase()}</h2><p>${description}</p><span class="card-cta">EXPLORE ${key.toUpperCase()} MATCHUPS <span aria-hidden="true">↗</span></span></div></a>`;
+}).join('')}</section>
 <section class="home-method"><div><p class="eyebrow">THE NUMBERS BEHIND THE MATCHUP</p><h2>Compare the line.<br>Understand the form.</h2></div><div><h3>Prices that belong together</h3><p>Compare bookmaker prices for the same player, market, side and exact line. Load current schedules, game lines and props when you choose.</p><h3>Recent form, with context</h3><p>Explore last-10 player averages with available game counts and source dates, or enter your own averages. Past performance describes what happened; it does not predict the next game.</p><p class="source-note">Odds: The Odds API. NBA game logs: SportsDataverse / hoopR. NFL game logs: nflverse. Dashboards open with clearly labeled sample data; load current data explicitly.</p></div></section>`
     : `<section class="not-found"><p class="eyebrow">404 · OUT OF PLAY</p><h1>This page is off the board.</h1><p>The address may have changed, or the page may not exist. Pick a league and get back to the matchup.</p><div><a class="button primary" href="/">Back to home</a><a class="button outlined" href="/nba/">NBA matchups</a><a class="button outlined" href="/nfl/">NFL matchups</a><a class="button outlined" href="/mma/">MMA fights</a></div></section>`;
   return `<!doctype html><html lang="en"><head>${head(key)}</head><body class="${key === 'home' ? 'home-page' : 'error-page'}"><a class="skip-link" href="#main">Skip to content</a>${header}${nav()}<main id="main">${content}</main>${footer}</body></html>`;

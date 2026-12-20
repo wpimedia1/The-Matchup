@@ -1,4 +1,8 @@
 export const ORIGIN = 'https://the-matchup.app';
+export function stadiumSources(sport) {
+  return [900, 1440, 2172].map(width =>
+    `/assets/stadium-${sport}${width === 2172 ? '' : '-' + width}.webp ${width}w`).join(', ');
+}
 export const PAGES = {
   home: { path: '/', title: 'NBA, NFL & MMA Odds and Matchups — The Matchup',
     heading: 'NBA, NFL & MMA Matchups and Odds',
