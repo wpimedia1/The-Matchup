@@ -75,6 +75,11 @@ No sign-in or database is required for this public read-only site. Manual averag
 
 ## Checks
 
+Low-risk Dependabot updates merge automatically after successful checks.
+This covers Wrangler patches and minor updates, plus digest-only refreshes
+of the same Node 26 image. Workflow changes and major upgrades stay manual.
+See [the eligibility rules and pause controls](SECURITY.md#automatic-dependency-maintenance).
+
 ```powershell
 npm run check
 npm test
