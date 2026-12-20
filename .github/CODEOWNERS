@@ -1,1 +1,7 @@
 * @wpimedia1
+
+# These exact paths use the maintenance workflow for review requests.
+# Any additional file still triggers the default owner above.
+/package.json
+/package-lock.json
+/Dockerfile
