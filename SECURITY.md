@@ -43,8 +43,8 @@ Builds and pull requests never receive `ODDS_API`. Automatic preview builds
 should remain disabled. Worker observability is disabled to avoid collecting
 request data by default. Daily public-statistics preprocessing runs from main,
 publishes only derived public summaries, and requires no production secrets.
-The publishing job alone receives a write-capable GitHub token; other jobs
-retain read-only permissions. Runtime statistics downloads use a fixed HTTPS
+The statistics publishing job has contents write access. The separate
+maintenance job below can merge a checked update. Runtime statistics downloads use a fixed HTTPS
 repository origin and validated team paths, rejecting redirects and stale data.
 
 If a credential is ever committed, revoke/rotate it immediately. Deleting it
@@ -59,6 +59,28 @@ container references. `npm run security:check` scans the Git index, rejects
 credential files, checks high-confidence token patterns, and compares staged
 content against local `.env` secret values without printing them. This is an
 additional guard, not a guarantee that every possible secret format is detected.
+
+## Automatic dependency maintenance
+
+After CI or CodeQL succeeds on a Dependabot branch, the maintenance workflow
+checks open updates against current main. A daily retry handles delayed scan
+results and rebases. Manual runs are read-only, including optional replay of
+a past PR. The job reads its policy from a specific main commit. It never
+checks out or executes PR files, restores caches, or uses a personal token.
+
+Only a single verified Dependabot commit from this repository is eligible.
+Wrangler patch and minor upgrades must change only the pinned development
+version and registry lockfile. The Node 26 container can refresh its digest
+without changing the image tag or any other instruction. Workflow edits,
+major upgrades, new install hooks and application changes need human review.
+
+The job requires successful Node 22, 24 and 26 tests, container verification,
+CodeQL analysis and its separate scanning result. Other checks on the same
+commit must also succeed. GitHub must report a clean, current merge state.
+The job requests a squash for that exact SHA and cannot bypass branch rules.
+It never submits an approval. Use a `hold`, `do-not-merge` or `manual-review`
+label to exclude an update. Turning off **Allow auto-merge** in repository
+settings pauses automatic maintenance. Code-owner notifications can still arrive.
 
 ## Asset maintenance utility
 
