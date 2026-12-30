@@ -1,3 +1,13 @@
+export function manualAverage(entry) {
+  return entry?.source === 'Manual entry' && entry.value !== '';
+}
+
+export function displayAverage(entry, now = Date.now()) {
+  if (!entry || entry.source === 'Manual entry' || entry.source === 'Sample average') return entry;
+  // Saved automatic values from older app versions have no verified expiry.
+  return Date.parse(entry.expiresAt) > now ? entry : { value: '', expired: true };
+}
+
 export function price(value) {
   return Number.isFinite(value) ? (value > 0 ? `+${value}` : String(value)) : '—';
 }

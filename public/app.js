@@ -1,6 +1,6 @@
 import { PAGES, updatePageMetadata } from './site.js';
 import { LEAGUES } from './leagues.js';
-import { groupProps, browseProps, price } from './domain.js';
+import { groupProps, browseProps, price, displayAverage, manualAverage } from './domain.js';
 import { sampleEvents, sampleProps, SAMPLE_AVERAGES } from './sample.js';
 import { renderScoreboard, renderMatchup, playerIdentity, image } from './matchup.js';
 
@@ -36,7 +36,7 @@ function getAverage(state, row) {
   if (Object.hasOwn(storage, key)) {
     const entry = storage[key];
     if (entry && typeof entry === 'object' && (entry.value === '' ||
-        (typeof entry.value === 'string' && Number.isFinite(Number(entry.value)) && Number(entry.value) >= 0))) return entry;
+        (typeof entry.value === 'string' && Number.isFinite(Number(entry.value)) && Number(entry.value) >= 0))) return displayAverage(entry);
   }
   // Import old manual values when the original pages used this same browser origin.
   if (!state.sample) try {
@@ -147,10 +147,11 @@ function updatePropButtons() {
   $('market-cost').textContent = s.sample ? 'Sample mode uses no API credits' : `${s.markets.length} market${s.markets.length === 1 ? '' : 's'} × 1 region`;
 }
 function averageNote(saved) {
+  if (saved?.expired) return 'Expired · Compute averages again';
   if (!saved || saved.value === '') return 'Manual entry available';
   if (saved.source === 'Manual entry') return storageWarning ? 'Manual · this session only' : 'Manual · saved in this browser';
   if (saved.source === 'Sample average') return 'Illustrative average';
-  return `${saved.games} game${saved.games === 1 ? '' : 's'} · through ${dateLabel(saved.latestGame)}${saved.stale ? ' · older data' : ''}`;
+  return `${saved.games} game${saved.games === 1 ? '' : 's'} · through ${dateLabel(saved.latestGame)}${saved.stale ? ' · older data' : ''}${saved.delayed ? ' · refresh delayed' : ''}`;
 }
 function updateComparison(cell, row, saved) {
   cell.replaceChildren();
@@ -171,7 +172,7 @@ function averageCell(s, row, title) {
   cell.append(value, edit, note, comparison);
   edit.addEventListener('click', () => {
     const form = el('form', 'average-editor'), input = el('input', 'avg-input');
-    input.type = 'number'; input.min = '0'; input.step = 'any'; input.value = saved?.value ?? '';
+    input.type = 'number'; input.min = '0'; input.step = 'any'; input.value = getAverage(s, row)?.value ?? '';
     input.setAttribute('aria-label', `${row.player} ${title} manual average`);
     const help = el('p', 'cell-note', 'Personal average. Save changes only in this browser. Leave blank to clear.');
     const save = el('button', 'average-edit', 'Save'), cancel = el('button', 'average-edit', 'Cancel');
@@ -193,6 +194,25 @@ function averageCell(s, row, title) {
   });
   return cell;
 }
+let expiryTimer;
+function checkVisibleAverages() {
+  clearTimeout(expiryTimer);
+  let next = Infinity;
+  for (const edit of $('prop-results').querySelectorAll('[data-average-key]')) {
+    const entry = storage[edit.dataset.averageKey];
+    if (!entry?.expiresAt) continue;
+    const current = displayAverage(entry);
+    if (!current.expired) { next = Math.min(next, Date.parse(entry.expiresAt)); continue; }
+    const cell = edit.parentElement;
+    cell.querySelector('.average-value').textContent = '—';
+    cell.querySelector('.cell-note').textContent = averageNote(current);
+    const comparison = cell.querySelector('.comparison')?.parentElement;
+    if (comparison) { comparison.textContent = '—'; comparison.removeAttribute('title'); }
+  }
+  if (Number.isFinite(next)) expiryTimer = setTimeout(checkVisibleAverages, Math.min(2147483647, Math.max(1, next - Date.now())));
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVisibleAverages(); });
+
 function renderProps() {
   const s = active, host = $('prop-results'); host.replaceChildren();
   $('player-filters').hidden = $('prop-count').hidden = !s.rows.length;
@@ -253,6 +273,7 @@ function renderProps() {
     }
     wrapper.append(table); section.append(wrapper); host.append(section);
   }
+  checkVisibleAverages();
   updatePropButtons();
 }
 async function loadSchedule(withOdds) {
@@ -297,22 +318,29 @@ async function loadAverages() {
   if (s.sample) {
     s.propStatus = 'Sample props use historical illustrative rosters. Enter averages manually, or load a live matchup to compute real game-log averages.'; s.propError = false; renderProps(); return;
   }
-  s.avgsLoading = true; s.propError = false; s.propStatus = 'Fetching recent game logs and computing averages. Existing entries will be kept.'; renderProps();
+  s.avgsLoading = true; s.propError = false; s.propStatus = 'Updating averages from game logs. Manual entries will be kept.'; renderProps();
   try {
     const result = await api(`/api/${s.config.id}/averages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       players: [...new Set(s.rows.map(row => row.player))], markets: [...new Set(s.rows.map(row => row.market))], teams: [game.away_team, game.home_team], before: game.commence_time,
     }) });
     if (ticket !== s.propRequest) return;
     let filled = 0, older = false;
+    const expiresAt = result.expiresAt || new Date(Date.parse(result.fetchedAt) + 48 * 3600000).toISOString();
+    for (const row of s.rows) {
+      const key = avgKey(s, row.market, row.player);
+      if (getAverage(s, row)?.source !== 'Manual entry') delete storage[key];
+    }
     for (const item of result.results) for (const [market, value] of Object.entries(item.values)) {
       const key = avgKey(s, market, item.player);
-      if (storage[key]?.value !== undefined && storage[key].value !== '') continue;
+      if (manualAverage(storage[key])) continue;
       const stale = Date.now() - Date.parse(item.latestGame) > (s.config.id === 'nfl' ? 35 : 21) * 86400000;
       older ||= stale;
-      storage[key] = { value: String(value.average), games: value.games, latestGame: item.latestGame, source: result.source, stale }; filled++;
+      storage[key] = { value: String(value.average), games: value.games, latestGame: item.latestGame,
+        source: result.source, expiresAt, delayed: result.delayed, stale }; filled++;
     }
     saveStorage();
-    s.propStatus = `${filled} ${filled === 1 ? 'average' : 'averages'} added from ${result.source}. Existing entries kept.${result.partial ? ' Some game logs are unavailable.' : ''}${older ? ' Some logs are older. Check the dates shown.' : ''}${storageWarning ? ' Browser storage is unavailable. Changes last for this session only.' : ''}`;
+    const freshness = result.delayed ? ` Refresh delayed. Using logs fetched ${dateTime(result.fetchedAt)}.` : '';
+    s.propStatus = `${filled} ${filled === 1 ? 'average' : 'averages'} updated from ${result.source}. Manual entries kept.${freshness}${result.partial ? ' Some game logs are unavailable.' : ''}${older ? ' Some logs are older. Check the dates shown.' : ''}${storageWarning ? ' Browser storage is unavailable. Changes last for this session only.' : ''}`;
   } catch (error) { if (ticket === s.propRequest) { s.propStatus = `${error.message} You can enter averages manually.`; s.propError = true; } }
   finally { if (ticket === s.propRequest) { s.avgsLoading = false; if (active === s) renderProps(); } }
 }

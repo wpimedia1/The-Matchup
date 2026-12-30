@@ -41,9 +41,12 @@ inline scripts remain disabled. API and error responses are marked `noindex`,
 which is a crawler instruction, not an access-control mechanism.
 Builds and pull requests never receive `ODDS_API`. Automatic preview builds
 should remain disabled. Worker observability is disabled to avoid collecting
-request data by default. Daily public-statistics preprocessing runs from main,
-publishes only derived public summaries, and requires no production secrets.
-The statistics publishing job has contents write access. The separate
+request data by default. NBA and NFL statistics jobs run from main and publish
+only derived public summaries. Each has contents write access to update the
+statistics branch. The NBA job authenticates only the fixed GitHub release
+metadata request with its temporary job token and rejects redirects there.
+Public CSV downloads carry no token. Neither job needs production secrets.
+The separate
 maintenance job below can merge a checked update. Runtime statistics downloads use a fixed HTTPS
 repository origin and validated team paths, rejecting redirects and stale data.
 

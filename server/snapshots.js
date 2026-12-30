@@ -31,12 +31,22 @@ export function createSnapshots(league, data, now = new Date()) {
   return snapshots;
 }
 
+const hour = 3600000;
+
+export function snapshotExpiry(snapshot, now = Date.now()) {
+  const generated = Date.parse(snapshot?.generatedAt), fetched = Date.parse(snapshot?.fetchedAt);
+  if (Math.max(generated, fetched) > now + 300000) return NaN;
+  return Math.min(generated, fetched) + 48 * hour;
+}
+
 export function resolveSnapshotAverages(league, request, snapshots, now = Date.now()) {
   const teams = request.teams.map(team => league.teams[team]);
-  for (const snapshot of snapshots) {
-    const age = now - Date.parse(snapshot.generatedAt);
-    if (snapshot.schema !== 1 || snapshot.league !== league.id || !teams.includes(snapshot.team) || !Array.isArray(snapshot.players) ||
-        !Number.isFinite(age) || age < -300000 || age > 48 * 3600000) throw new Error('Statistics snapshot is invalid or expired.');
+  const expiresAt = Math.min(...snapshots.map(snapshot => snapshotExpiry(snapshot, now)));
+  if (!Number.isFinite(expiresAt) || expiresAt <= now || snapshots.length !== new Set(teams).size ||
+      new Set(snapshots.map(s => s.team)).size !== snapshots.length ||
+      snapshots.some(s => s.schema !== 1 || s.league !== league.id || !teams.includes(s.team) ||
+        s.generatedAt !== snapshots[0].generatedAt || !Array.isArray(s.players))) {
+    throw new Error('Statistics snapshot is invalid or expired.');
   }
   const people = [...new Map(snapshots.flatMap(snapshot => snapshot.players).map(person => [person.id, person])).values()];
   const cutoff = Math.min(Date.parse(request.before), now);
@@ -53,5 +63,6 @@ export function resolveSnapshotAverages(league, request, snapshots, now = Date.n
       latestGame: person.latestGame, oldestGame: person.oldestGame };
   });
   return { results, source: snapshots[0].source, partial: false,
-    fetchedAt: snapshots.map(s => s.fetchedAt).sort()[0] };
+    fetchedAt: snapshots.map(s => s.fetchedAt).sort()[0],
+    expiresAt: new Date(expiresAt).toISOString(), delayed: expiresAt - now <= 12 * hour };
 }

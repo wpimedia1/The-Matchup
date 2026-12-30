@@ -1,16 +1,29 @@
 name: Refresh public statistics
 on:
   workflow_dispatch:
+    inputs:
+      league:
+        description: League to refresh
+        type: choice
+        options: [both, nba, nfl]
+        default: both
   schedule:
-    - cron: '41 10 * * *'
+    - cron: '41 10,22 * * *'
 permissions:
   contents: read
-concurrency:
-  group: public-statistics
-  cancel-in-progress: false
 jobs:
   refresh:
+    name: Refresh ${{ matrix.league }}
     if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        league: ${{ fromJSON(inputs.league == 'nba' && '["nba"]' || inputs.league == 'nfl' && '["nfl"]' || '["nba","nfl"]') }}
+    concurrency:
+      group: public-statistics-${{ matrix.league }}
+      cancel-in-progress: false
+    env:
+      LEAGUE: ${{ matrix.league }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -23,7 +36,10 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
-      - run: npm run stats:build
+      - name: Download and validate this league
+        env:
+          STATS_RELEASE_TOKEN: ${{ matrix.league == 'nba' && github.token || '' }}
+        run: node scripts/build-stats.mjs "$LEAGUE"
       - name: Publish only generated public summaries
         env:
           GH_TOKEN: ${{ github.token }}
@@ -31,17 +47,5 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cd dist/stats
-          git init -b stats-data
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git remote add origin "https://github.com/${REPOSITORY}.git"
           gh auth setup-git
-          if git ls-remote --exit-code origin refs/heads/stats-data >/dev/null; then
-            git fetch --depth=1 origin stats-data
-            git reset --mixed FETCH_HEAD
-          fi
-          git add --all
-          if git diff --cached --quiet; then exit 0; fi
-          git commit -m 'Refresh public recent-form summaries'
-          git push origin HEAD:refs/heads/stats-data
+          node scripts/publish-stats.mjs "$LEAGUE"

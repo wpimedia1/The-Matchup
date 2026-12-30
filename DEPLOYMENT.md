@@ -85,21 +85,29 @@ For local Worker development, use the ignored `.dev.vars` or `.env`, then run
 
 ### Public statistics refresh
 
-The protected-main `Refresh public statistics` workflow runs daily at 10:41 UTC
-and can be triggered manually. It downloads the same public game logs used by
-the Node backend and publishes compact team summaries to `stats-data`. It uses
-only GitHub's job token, with write permission confined to the publishing job;
-it has no odds or Cloudflare credentials. The runtime fetches only summaries
-for the selected teams, caching them for one hour. This keeps season-file
-processing outside Cloudflare request memory and CPU budgets.
+The [Refresh public statistics workflow](https://github.com/wpimedia1/The-Matchup/actions/workflows/stats.yml)
+is scheduled at 10:41 and 22:41 UTC. GitHub may delay scheduled starts. Run
+**both** once on main before serving live averages. To recover a single league,
+choose **Run workflow** on main and select **nba** or **nfl**. For local
+generation, use `npm run stats:build -- nba` or `npm run stats:build -- nfl`.
 
-Run the workflow once before serving live averages. Failed or partial source
-downloads leave the previous branch intact. Summaries older than 48 hours are
-rejected; source dates and available game counts remain in API responses. A
-requested game date earlier than a player's newest summarized game returns a
-blank average rather than including later results. The Node backend continues
-calculating directly from season files. Neither path polls the odds provider
-or adds application usage limits.
+Each league has its own job and concurrency group. One failed job does not
+cancel its sibling. After short download retries, a failed build gets two more
+attempts with waits of at least one and three minutes. Longer rate-limit waits
+are respected up to five minutes, then deferred to the next scheduled run.
+Partial downloads and empty teams fail before publication. Each publisher
+stages only its 30 NBA or 32 NFL team files and preserves the other league.
+If pushes race, the losing job retries against the latest branch up to twice.
+Verify the individual job logs, the new `stats-data` commits and the dates
+returned by the two averages endpoints.
+
+The Worker caches matching team summaries for up to an hour. After 36 hours
+it flags a delay and rechecks after five minutes on the next request. At 48
+hours it rejects expired data, rechecks the source and returns HTTP 503 with
+`Retry-After: 300` if fresh data is unavailable. A previously validated team
+pair can cover temporary network failures only until its original expiry.
+Earlier matchup dates never include later games. The Node backend continues
+calculating directly from season files. These jobs never call the odds provider.
 
 References: [Pages Functions](https://developers.cloudflare.com/pages/functions/),
 [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/),
