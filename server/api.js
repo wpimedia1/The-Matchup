@@ -68,7 +68,15 @@ export async function handleApi(request, { apiKey = '', fetchImpl = fetch, avera
       const markets = checkMarkets(league, body.markets);
       if (!Array.isArray(body.teams) || body.teams.length !== 2 || body.teams.some(t => !Object.hasOwn(league.teams, t))) throw new HttpError(400, 'Invalid teams.');
       if (typeof body.before !== 'string' || !Number.isFinite(Date.parse(body.before))) throw new HttpError(400, 'Invalid game date.');
-      return json(200, await averagesImpl(league, { ...body, markets }, fetchImpl));
+      try {
+        return json(200, await averagesImpl(league, { ...body, markets }, fetchImpl));
+      } catch (error) {
+        const message = error instanceof HttpError && error.status === 503 ? error.message :
+          'Recent game logs are temporarily unavailable. Try computing averages again in a few minutes.';
+        const unavailable = json(503, { error: message });
+        unavailable.headers.set('Retry-After', '300');
+        return unavailable;
+      }
     }
     if (request.method !== 'GET') throw new HttpError(405, 'Use GET for odds and events.');
     const region = url.searchParams.get('region') || 'us';
